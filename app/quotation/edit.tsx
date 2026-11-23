@@ -12,6 +12,7 @@ import { getCustomer } from '../../src/services/customerService';
 import {
   loadDraftMeasurements,
   loadDraftAccessories,
+  saveAccessories,
   saveChargesDraft,
   loadChargesDraft,
   type MeasurementInput,
@@ -115,8 +116,12 @@ export default function EditQuotation() {
         price: Number(r.price) || 0,
         total: calculateTotal(calculateAccessories(r.width), r.price),
       }));
-      await saveAccessories(customer.id, accDraft);
-      await saveChargesDraft(customer.id, buildCharges({ ...charges, stitchingQty: String(curtainParts || '') }).charges);
+      try {
+        await saveAccessories(customer.id, accDraft);
+        await saveChargesDraft(customer.id, buildCharges({ ...charges, stitchingQty: String(curtainParts || '') }).charges);
+      } catch (error) {
+        console.warn('Unable to autosave quotation edit drafts:', error);
+      }
     }, 250);
     return () => { if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current); };
   }, [accRows, charges, customer, curtainParts]);
