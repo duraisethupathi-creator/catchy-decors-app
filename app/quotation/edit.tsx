@@ -106,6 +106,28 @@ export default function EditQuotation() {
   const subtotal = useMemo(() => items.reduce((s, i) => s + i.total, 0), [items]);
   const accessoriesTotal = useMemo(() => accRows.reduce((s, r) => s + accTotal(r), 0), [accRows]);
   const curtainParts = useMemo(() => round2(items.filter((i) => i.product_type === 'curtains').reduce((s, i) => s + (i.part || 0), 0)), [items]);
+  const mainFabricTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    items.filter(i => i.product_type === 'curtains' && i.type !== 'Sheer' && (i.fabric_type ?? '').trim())
+      .forEach(i => {
+        const name = (i.fabric_type ?? '').trim();
+        const key = name.toLocaleLowerCase();
+        const existing = [...totals.keys()].find(k => k.toLocaleLowerCase() === key) ?? name;
+        totals.set(existing, round2((totals.get(existing) ?? 0) + (Number(i.quantity) || 0)));
+      });
+    return [...totals.entries()].map(([name, quantity]) => ({ name, quantity }));
+  }, [items]);
+  const sheerFabricTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    items.filter(i => i.product_type === 'curtains' && i.type === 'Sheer' && (i.fabric_type ?? '').trim())
+      .forEach(i => {
+        const name = (i.fabric_type ?? '').trim();
+        const key = name.toLocaleLowerCase();
+        const existing = [...totals.keys()].find(k => k.toLocaleLowerCase() === key) ?? name;
+        totals.set(existing, round2((totals.get(existing) ?? 0) + (Number(i.quantity) || 0)));
+      });
+    return [...totals.entries()].map(([name, quantity]) => ({ name, quantity }));
+  }, [items]);
 
   // Keep Accessories + Other Charges safe even when the user presses Android Back
   // or navigates to another screen without tapping Save Draft.
