@@ -100,6 +100,13 @@ export default function EditQuotation() {
     }, [params.id])
   );
 
+  function accQty(r: AccRow): number { return calculateAccessories(r.width); }
+  function accTotal(r: AccRow): number { return calculateTotal(accQty(r), r.price); }
+
+  const subtotal = useMemo(() => items.reduce((s, i) => s + i.total, 0), [items]);
+  const accessoriesTotal = useMemo(() => accRows.reduce((s, r) => s + accTotal(r), 0), [accRows]);
+  const curtainParts = useMemo(() => round2(items.filter((i) => i.product_type === 'curtains').reduce((s, i) => s + (i.part || 0), 0)), [items]);
+
   // Keep Accessories + Other Charges safe even when the user presses Android Back
   // or navigates to another screen without tapping Save Draft.
   useEffect(() => {
@@ -125,13 +132,6 @@ export default function EditQuotation() {
     }, 250);
     return () => { if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current); };
   }, [accRows, charges, customer, curtainParts]);
-
-  function accQty(r: AccRow): number { return calculateAccessories(r.width); }
-  function accTotal(r: AccRow): number { return calculateTotal(accQty(r), r.price); }
-
-  const subtotal = useMemo(() => items.reduce((s, i) => s + i.total, 0), [items]);
-  const accessoriesTotal = useMemo(() => accRows.reduce((s, r) => s + accTotal(r), 0), [accRows]);
-  const curtainParts = useMemo(() => round2(items.filter((i) => i.product_type === 'curtains').reduce((s, i) => s + (i.part || 0), 0)), [items]);
   const liningItems = useMemo(() => items.filter(i => i.product_type === 'curtains' && i.type !== 'Sheer' && !!i.lining_type), [items]);
   const effectiveCharges = useMemo(() => ({ ...charges, stitchingQty: String(curtainParts || ''), extras: [
     ...liningItems.filter(i => Number(i.lining_price) > 0 && Number(i.lining_quantity ?? i.quantity) > 0).map(i => ({ id: `lining-${i.id}`, description: `${i.lining_type} - ${i.area_name}`, quantity: String(i.lining_quantity ?? i.quantity), amount: String(i.lining_price) })),
