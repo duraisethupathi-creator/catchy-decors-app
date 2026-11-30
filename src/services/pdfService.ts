@@ -214,18 +214,21 @@ export function buildQuotationHtml(
   // running-foot line; every other track variant gets its own combined line.
   const quotationAccessories = (() => {
     if (documentKind !== 'quotation') return accessories;
-    const groups = new Map<string, { quantity: number; total: number }>();
+    const groups = new Map<string, { label: string; quantity: number; total: number }>();
     for (const a of accessories) {
-      const name = String(a.track_type || 'Accessory').trim() || 'Accessory';
-      const current = groups.get(name) ?? { quantity: 0, total: 0 };
+      const enteredName = String(a.track_type || 'Accessory').trim() || 'Accessory';
+      // Treat common wooden-track naming variations as one customer-facing type.
+      const label = /wooden/i.test(enteredName) ? 'Common Wooden Track' : enteredName;
+      const key = label.toLocaleLowerCase();
+      const current = groups.get(key) ?? { label, quantity: 0, total: 0 };
       current.quantity += Number(a.quantity) || 0;
       current.total += Number(a.total) || 0;
-      groups.set(name, current);
+      groups.set(key, current);
     }
-    return [...groups.entries()].map(([track_type, value]) => ({
+    return [...groups.values()].map((value) => ({
       id: track_type,
       area_name: '',
-      track_type,
+      track_type: value.label,
       width: 0,
       quantity: round2(value.quantity),
       price: value.quantity > 0 ? round2(value.total / value.quantity) : 0,
