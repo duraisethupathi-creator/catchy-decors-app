@@ -238,7 +238,7 @@ export function buildQuotationHtml(
     if (documentKind !== 'quotation') return charges;
     const liningGroups: Record<string, { quantity: number; total: number }> = {};
     const ordinary = charges.filter((charge) => {
-      const match = String(charge.description || '').match(/^(Blackout Lining|Semi Lining)\\s*-/i);
+      const match = String(charge.description || '').match(/^(Blackout Lining|Semi Lining)\s*-/i);
       if (!match) return true;
       const key = /^blackout/i.test(match[1]) ? 'Blackout Lining' : 'Semi Lining';
       const group = liningGroups[key] ?? { quantity: 0, total: 0 };
