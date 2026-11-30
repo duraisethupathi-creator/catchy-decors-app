@@ -226,7 +226,7 @@ export function buildQuotationHtml(
       groups.set(key, current);
     }
     return [...groups.values()].map((value) => ({
-      id: track_type,
+      id: `quotation-track-${key}`,
       area_name: '',
       track_type: value.label,
       width: 0,
