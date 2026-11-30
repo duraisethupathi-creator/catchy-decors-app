@@ -176,14 +176,18 @@ export function buildQuotationHtml(
   const chargeDescriptionColSpan = 1;
 
   /* ---------- product table, honouring the column toggles ---------- */
+  // Customer quotations intentionally omit physical measurements (width/height).
+  // Keep quantity, product specifications, rates and totals visible. Bills retain
+  // the existing template column preferences.
+  const showMeasurementColumns = documentKind !== 'quotation';
   const head: string[] = [];
   if (template.showSerialColumn) head.push('S.No');
   if (template.showAreaColumn) head.push('Area Name');
   head.push('Product');
   if (template.showTypeColumn) head.push('Type');
   if (template.showFabricColumn) head.push('Fabric Details');
-  if (template.showWidthColumn) head.push('Width');
-  if (template.showHeightColumn) head.push('Height');
+  if (showMeasurementColumns && template.showWidthColumn) head.push('Width');
+  if (showMeasurementColumns && template.showHeightColumn) head.push('Height');
   head.push('Qty (mtr / sq.ft)');
   head.push('Price');
   head.push('Total');
@@ -198,8 +202,8 @@ export function buildQuotationHtml(
           cells.push(`<td style="text-align:left">${esc(getProduct(it.product_type).name)}${it.product_type === 'mosquito_net' && mosquitoDescription(it) ? `<br/><small>${mosquitoDescription(it)}</small>` : ''}</td>`);
           if (template.showTypeColumn) cells.push(`<td style="text-align:left">${it.product_type === 'headboard' ? '' : esc(tOpt(it.type))}</td>`);
           if (template.showFabricColumn) cells.push(`<td style="text-align:left">${fabricCell(it)}</td>`);
-          if (template.showWidthColumn) cells.push(`<td>${it.width || '-'}</td>`);
-          if (template.showHeightColumn) cells.push(`<td>${it.height || '-'}</td>`);
+          if (showMeasurementColumns && template.showWidthColumn) cells.push(`<td>${it.width || '-'}</td>`);
+          if (showMeasurementColumns && template.showHeightColumn) cells.push(`<td>${it.height || '-'}</td>`);
           cells.push(`<td>${it.quantity}</td>`);
           cells.push(`<td>${money(it.price)}</td>`);
           cells.push(`<td>${money(it.total)}</td>`);
@@ -218,7 +222,7 @@ export function buildQuotationHtml(
           // Accessories use their own fixed table columns. Do not insert the
           // product-only Type/Fabric placeholder cells here; doing so shifts
           // Width into Qty, Qty into Price and Price into Total in the PDF.
-          if (template.showWidthColumn) cells.push(`<td>${a.width || '-'}</td>`);
+          if (showMeasurementColumns && template.showWidthColumn) cells.push(`<td>${a.width || '-'}</td>`);
           cells.push(`<td>${a.quantity}</td>`);
           cells.push(`<td>${money(a.price)}</td>`);
           cells.push(`<td>${money(a.total)}</td>`);
@@ -259,7 +263,7 @@ export function buildQuotationHtml(
   const unitNote =
     template.showUnitInQty && items.length
       ? `<div class="note-line">* Curtains in <b>metres (mtr)</b> · accessories in <b>running feet (R.ft)</b> · wallpaper in <b>sq.ft</b>${
-          template.showHeightColumn ? '' : ' · widths/heights in inches'
+          showMeasurementColumns && !template.showHeightColumn ? '' : ''
         }</div>`
       : '';
 
@@ -417,7 +421,7 @@ export function buildQuotationHtml(
       template.showSerialColumn ? '<th>S.No</th>' : '',
       template.showAreaColumn ? '<th>Area Name</th>' : '',
       '<th>Track Type</th>',
-      template.showWidthColumn ? '<th>Width</th>' : '',
+      showMeasurementColumns && template.showWidthColumn ? '<th>Width</th>' : '',
       '<th>Qty / R.ft</th>',
       '<th>Price</th>',
       '<th>Total</th>',
