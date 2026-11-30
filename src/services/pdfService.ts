@@ -149,7 +149,10 @@ export function buildQuotationHtml(
   const tOpt = (v: string | undefined) => (v ?? '').trim() || '-';
   const sOpt = (v: string | undefined, fb: string) => ((v ?? '').trim() ? (v as string).trim() : fb);
   const fabricCell = (it: { product_type: string; fabric_type?: string; fabric_area?: number; lining_type?: string; lining_fabric?: string }) => {
-    const main = it.product_type === 'mosquito_net' ? mosquitoDescription(it as any) : (it.fabric_type ?? '').trim();
+    // Customer quotations show the selected mosquito-net product/type only.
+    // Frame colour, opening counts, split count and other configuration options
+    // remain in internal measurement records, not in the customer quotation.
+    const main = it.product_type === 'mosquito_net' ? '' : (it.fabric_type ?? '').trim();
     const lining = (it.lining_type ?? '').trim();
     const liningFabric = (it.lining_fabric ?? '').trim();
     // mosquitoDescription() already HTML-escapes its values and inserts safe
@@ -228,14 +231,41 @@ export function buildQuotationHtml(
         .join('')
     : '';
 
-  const chargeRows = charges
+  // Combine room-wise lining charge records into one customer-facing line
+  // per lining type. Keep the exact aggregate quantity and total; derive the
+  // effective per-metre rate from total / metres so the arithmetic reconciles.
+  const customerCharges = (() => {
+    if (documentKind !== 'quotation') return charges;
+    const liningGroups: Record<string, { quantity: number; total: number }> = {};
+    const ordinary = charges.filter((charge) => {
+      const match = String(charge.description || '').match(/^(Blackout Lining|Semi Lining)\\s*-/i);
+      if (!match) return true;
+      const key = /^blackout/i.test(match[1]) ? 'Blackout Lining' : 'Semi Lining';
+      const group = liningGroups[key] ?? { quantity: 0, total: 0 };
+      group.quantity += Number(charge.quantity) || 0;
+      group.total += Number(charge.total) || 0;
+      liningGroups[key] = group;
+      return false;
+    });
+    const grouped = ['Semi Lining', 'Blackout Lining'].flatMap((name) => {
+      const group = liningGroups[name];
+      if (!group || group.quantity <= 0) return [];
+      return [{ description: name, quantity: round2(group.quantity), price: round2(group.total / group.quantity), total: round2(group.total) }];
+    });
+    return [...ordinary, ...grouped];
+  })();
+
+  const chargeRows = customerCharges
     .map(
-      (c) => `<tr>
+      (c) => {
+        const isLining = documentKind === 'quotation' && /^(Blackout Lining|Semi Lining)$/i.test(c.description.trim());
+        return `<tr>
       <td style="text-align:left">${esc(c.description)}</td>
-      <td>${c.quantity}</td>
-      <td>${money(c.price)}</td>
+      <td>${c.quantity}${isLining ? ' mtr' : ''}</td>
+      <td>${money(c.price)}${isLining ? ' / mtr' : ''}</td>
       <td>${money(c.total)}</td>
-    </tr>`
+    </tr>`;
+      }
     )
     .join('');
 
