@@ -238,7 +238,7 @@ export function buildQuotationHtml(
         .map((a, i) => {
           const cells: string[] = [];
           if (template.showSerialColumn) cells.push(`<td>${i + 1}</td>`);
-          if (template.showAreaColumn) cells.push(`<td style="text-align:left">${documentKind === 'quotation' ? '—' : esc(a.area_name)}</td>`);
+          if (documentKind !== 'quotation' && template.showAreaColumn) cells.push(`<td style="text-align:left">${esc(a.area_name)}</td>`);
           cells.push(`<td style="text-align:left">${esc(tOpt(a.track_type))}</td>`);
           // Track widths are converted to running feet in quantity; customer
           // quotations therefore show the aggregated R.ft quantity, not width.
@@ -462,7 +462,7 @@ export function buildQuotationHtml(
   <table>
     <tr>${[
       template.showSerialColumn ? '<th>S.No</th>' : '',
-      template.showAreaColumn ? '<th>Area Name</th>' : '',
+      documentKind !== 'quotation' && template.showAreaColumn ? '<th>Area Name</th>' : '',
       '<th>Track Type</th>',
       showMeasurementColumns && template.showWidthColumn ? '<th>Width</th>' : '',
       '<th>Qty / R.ft</th>',
