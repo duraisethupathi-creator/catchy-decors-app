@@ -144,7 +144,6 @@ export function buildQuotationHtml(
   const items = q.items ?? [];
   const accessories = q.accessories ?? [];
   const charges = (q.charges ?? []).filter((c) => c.description !== 'Discount');
-  const discounts = (q.charges ?? []).filter((c) => c.description === 'Discount');
   const serials = serialNumbers(items);
   const accent = template.accentColor || '#FF7A00';
   const tOpt = (v: string | undefined) => (v ?? '').trim() || '-';
