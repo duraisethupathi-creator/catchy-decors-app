@@ -163,7 +163,7 @@ export function buildQuotationHtml(
       : '';
     const liningQty = Number((it as any).lining_quantity ?? (lining ? it.quantity : 0)) || 0;
     const liningRate = Number((it as any).lining_price) || 0;
-    const liningInfo = lining ? `Lining: ${esc(lining)}${liningFabric ? ` — ${esc(liningFabric)}` : ''}${liningQty > 0 ? ` · ${liningQty} mtr` : ''}${liningRate > 0 ? ` · ${money(liningRate)}/mtr` : ''}` : '';
+    const liningInfo = lining ? `Lining: ${esc(lining)}${liningFabric ? ` — ${esc(liningFabric)}` : ''} (charged separately below)` : '';
     const headboardFabric = it.product_type === 'headboard' && Number((it as any).fabric_quantity_mtr) > 0
       ? `Fabric required: ${Number((it as any).fabric_quantity_mtr)} mtr`
       : '';
@@ -199,12 +199,12 @@ export function buildQuotationHtml(
           const cells: string[] = [];
           if (template.showSerialColumn) cells.push(`<td>${serials[i]}</td>`);
           if (template.showAreaColumn) cells.push(`<td style="text-align:left">${esc(it.area_name)}</td>`);
-          cells.push(`<td style="text-align:left">${esc(getProduct(it.product_type).name)}${it.product_type === 'mosquito_net' && mosquitoDescription(it) ? `<br/><small>${mosquitoDescription(it)}</small>` : ''}</td>`);
+          cells.push(`<td style="text-align:left">${esc(getProduct(it.product_type).name)}</td>`);
           if (template.showTypeColumn) cells.push(`<td style="text-align:left">${it.product_type === 'headboard' ? '' : esc(tOpt(it.type))}</td>`);
           if (template.showFabricColumn) cells.push(`<td style="text-align:left">${fabricCell(it)}</td>`);
           if (showMeasurementColumns && template.showWidthColumn) cells.push(`<td>${it.width || '-'}</td>`);
           if (showMeasurementColumns && template.showHeightColumn) cells.push(`<td>${it.height || '-'}</td>`);
-          cells.push(`<td>${it.quantity}</td>`);
+          cells.push(`<td>${it.quantity} <small>${esc(getProduct(it.product_type).qtyUnit)}</small></td>`);
           cells.push(`<td>${money(it.price)}</td>`);
           cells.push(`<td>${money(it.total)}</td>`);
           return `<tr>${cells.join('')}</tr>`;
@@ -260,12 +260,11 @@ export function buildQuotationHtml(
   const docTitle = isGst ? template.invoiceTitle || 'TAX INVOICE' : documentKind === 'bill' ? 'BILL (WITHOUT GST)' : template.quotationTitle || 'QUOTATION';
   const docNumber = isGst ? invoiceNumber : q.quotation_number;
 
+  const hasSeparateLining = items.some((it) => Boolean((it.lining_type ?? '').trim()));
   const unitNote =
     template.showUnitInQty && items.length
-      ? `<div class="note-line">* Curtains in <b>metres (mtr)</b> · accessories in <b>running feet (R.ft)</b> · wallpaper in <b>sq.ft</b>${
-          showMeasurementColumns && !template.showHeightColumn ? '' : ''
-        }</div>`
-      : '';
+      ? `<div class="note-line">Quantity units are shown beside each product quantity.${hasSeparateLining ? ' Lining charges are listed separately under Other Charges.' : ''}</div>`
+      : hasSeparateLining ? '<div class="note-line">Lining charges are listed separately under Other Charges.</div>' : '';
 
   const bankBlock =
     template.showBankDetails && (co.bankName || co.upiId)
@@ -367,10 +366,13 @@ export function buildQuotationHtml(
   .logo-wrap { width: 52px; height: 52px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; font-weight:bold; color:#101D4A; font-size: 17px; }
   .logo-img { width: 62px; height: 52px; object-fit: contain; border-radius: 8px; background: #fff; padding: 3px; }
   .logo-fallback { width: 52px; height: 52px; border-radius: 8px; background: #fff; display:flex; align-items:center; justify-content:center; color:#101D4A; font-size:17px; font-weight:bold; }
-  .drawer { position: relative; padding-bottom: 74px; }
-  .sign-bottom { position: absolute; bottom: 4px; left: 28px; }
-  .sign-bottom .sign { margin: 0; text-align: left; }
-  .sign-bottom .sign-line { margin-left: 0; }
+  .drawer { position: relative; padding-bottom: 0; }
+  .sign-bottom { position: static; margin: 8px 28px 0; }
+  .sign-bottom .sign { margin: 0 0 0 auto; text-align: right; }
+  .sign-bottom .sign-line { margin-left: auto; }
+  tr, .terms, .totals, .sign, .thanks, .footer { page-break-inside: avoid; }
+  td { vertical-align: top; }
+  small { font-size: 9px; color: #58617a; }
 </style></head>
 <body>
   <div class="drawer">
@@ -484,13 +486,13 @@ export function buildQuotationHtml(
       : ''
   }
 
+  <div class="sign-bottom">${signatureBlockContent}</div>
   <div class="thanks">${esc(thanks)}</div>
   <div class="footer">
     ${esc(template.footerNote || '')}<br/>
     ${esc(co.name)} &bull; ${esc(company.phone)} &bull; ${esc(company.website)}
     ${company.gstin ? ` &bull; GSTIN ${esc(company.gstin)}` : ''}
   </div>
-  <div class="sign-bottom">${signatureBlockContent}</div>
 </div>${referencePages}</body></html>`;
 }
 
