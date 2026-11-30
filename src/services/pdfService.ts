@@ -149,20 +149,17 @@ export function buildQuotationHtml(
   const tOpt = (v: string | undefined) => (v ?? '').trim() || '-';
   const sOpt = (v: string | undefined, fb: string) => ((v ?? '').trim() ? (v as string).trim() : fb);
   const fabricCell = (it: { product_type: string; fabric_type?: string; fabric_area?: number; lining_type?: string; lining_fabric?: string }) => {
-    // Customer quotations show the selected mosquito-net product/type only.
-    // Frame colour, opening counts, split count and other configuration options
-    // remain in internal measurement records, not in the customer quotation.
-    const main = it.product_type === 'mosquito_net' ? '' : (it.fabric_type ?? '').trim();
+    // Mosquito-net configuration is customer-visible: retain frame colour,
+    // opening method, left/right opening counts and door split count.
+    const main = (it.fabric_type ?? '').trim();
     const lining = (it.lining_type ?? '').trim();
     const liningFabric = (it.lining_fabric ?? '').trim();
-    // mosquitoDescription() already HTML-escapes its values and inserts safe
-    // <br/> separators. Do not escape that markup a second time, or the PDF
-    // prints the literal "<br/>" text in the Fabric Details column.
-    const mainHtml = main
-      ? (it.product_type === 'mosquito_net'
-          ? `Main: ${main}`
-          : it.product_type === 'blinds' || it.product_type === 'headboard' ? esc(main) : `Main: ${esc(main)}`)
-      : '';
+    const mosquitoInfo = it.product_type === 'mosquito_net' ? mosquitoDescription(it) : '';
+    const mainHtml = it.product_type === 'mosquito_net'
+      ? mosquitoInfo
+      : main
+        ? (it.product_type === 'blinds' || it.product_type === 'headboard' ? esc(main) : `Main: ${esc(main)}`)
+        : '';
     const liningInfo = lining ? `Lining: ${esc(lining)}${liningFabric ? ` — ${esc(liningFabric)}` : ''} (charged separately below)` : '';
     const headboardFabric = it.product_type === 'headboard' && Number((it as any).fabric_quantity_mtr) > 0
       ? `Fabric required: ${Number((it as any).fabric_quantity_mtr)} mtr`
@@ -212,19 +209,42 @@ export function buildQuotationHtml(
         .join('')
     : `<tr><td colspan="${cols}" class="empty">No products</td></tr>`;
 
-  const accRows = accessories.length
-    ? accessories
+  // Customer quotation groups track rows by track variant, instead of
+  // exposing room-by-room track entries. Common Wooden Track is one combined
+  // running-foot line; every other track variant gets its own combined line.
+  const quotationAccessories = (() => {
+    if (documentKind !== 'quotation') return accessories;
+    const groups = new Map<string, { quantity: number; total: number }>();
+    for (const a of accessories) {
+      const name = String(a.track_type || 'Accessory').trim() || 'Accessory';
+      const current = groups.get(name) ?? { quantity: 0, total: 0 };
+      current.quantity += Number(a.quantity) || 0;
+      current.total += Number(a.total) || 0;
+      groups.set(name, current);
+    }
+    return [...groups.entries()].map(([track_type, value]) => ({
+      id: track_type,
+      area_name: '',
+      track_type,
+      width: 0,
+      quantity: round2(value.quantity),
+      price: value.quantity > 0 ? round2(value.total / value.quantity) : 0,
+      total: round2(value.total),
+    }));
+  })();
+
+  const accRows = quotationAccessories.length
+    ? quotationAccessories
         .map((a, i) => {
           const cells: string[] = [];
           if (template.showSerialColumn) cells.push(`<td>${i + 1}</td>`);
-          if (template.showAreaColumn) cells.push(`<td style="text-align:left">${esc(a.area_name)}</td>`);
+          if (template.showAreaColumn) cells.push(`<td style="text-align:left">${documentKind === 'quotation' ? '—' : esc(a.area_name)}</td>`);
           cells.push(`<td style="text-align:left">${esc(tOpt(a.track_type))}</td>`);
-          // Accessories use their own fixed table columns. Do not insert the
-          // product-only Type/Fabric placeholder cells here; doing so shifts
-          // Width into Qty, Qty into Price and Price into Total in the PDF.
+          // Track widths are converted to running feet in quantity; customer
+          // quotations therefore show the aggregated R.ft quantity, not width.
           if (showMeasurementColumns && template.showWidthColumn) cells.push(`<td>${a.width || '-'}</td>`);
-          cells.push(`<td>${a.quantity}</td>`);
-          cells.push(`<td>${money(a.price)}</td>`);
+          cells.push(`<td>${a.quantity} <small>R.ft</small></td>`);
+          cells.push(`<td>${money(a.price)} <small>/ R.ft</small></td>`);
           cells.push(`<td>${money(a.total)}</td>`);
           return `<tr>${cells.join('')}</tr>`;
         })
