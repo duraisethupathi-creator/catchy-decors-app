@@ -161,8 +161,6 @@ export function buildQuotationHtml(
           ? `Main: ${main}`
           : it.product_type === 'blinds' || it.product_type === 'headboard' ? esc(main) : `Main: ${esc(main)}`)
       : '';
-    const liningQty = Number((it as any).lining_quantity ?? (lining ? it.quantity : 0)) || 0;
-    const liningRate = Number((it as any).lining_price) || 0;
     const liningInfo = lining ? `Lining: ${esc(lining)}${liningFabric ? ` — ${esc(liningFabric)}` : ''} (charged separately below)` : '';
     const headboardFabric = it.product_type === 'headboard' && Number((it as any).fabric_quantity_mtr) > 0
       ? `Fabric required: ${Number((it as any).fabric_quantity_mtr)} mtr`
@@ -241,12 +239,6 @@ export function buildQuotationHtml(
     </tr>`
     )
     .join('');
-
-  const discountRow = discounts.length
-    ? `<tr class="discount"><td style="text-align:left">${esc(sOpt(q.discount_label, 'Discount'))}</td><td>1</td><td>-${money(
-        q.discount
-      )}</td><td>-${money(q.discount)}</td></tr>`
-    : '';
 
   /* ---------- totals ---------- */
   const taxable = round2(q.subtotal + q.accessories_total + (q.other_charges ?? 0) - q.discount);
@@ -435,11 +427,11 @@ export function buildQuotationHtml(
       : ''
   }
   ${
-    chargeRows || discountRow
+    chargeRows
       ? `<div class="sect">OTHER CHARGES</div>
   <table>
     <tr><th style="width:55%;text-align:left">Description</th><th style="width:12%">Quantity</th><th style="width:15%">Price</th><th style="width:18%">Total</th></tr>
-    ${chargeRows}${discountRow}
+    ${chargeRows}
   </table>`
       : ''
   }
