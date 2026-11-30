@@ -27,6 +27,7 @@ const q: Quotation = {
   ],
   accessories: [
     { id: 'a-1', customer_id: 'c-1', area_name: 'Living Room', track_type: 'Aluminium Track', width: 60, quantity: 5, price: 220, total: 1100 },
+    { id: 'a-2', customer_id: 'c-1', area_name: 'Bedroom', track_type: 'Aluminium Track', width: 48, quantity: 4, price: 220, total: 880 },
   ],
   charges: [
     { id: 'ch-1', description: 'Fitting Charges', quantity: 6, price: 250, total: 1500 },
@@ -65,6 +66,9 @@ for (const label of ['Fitting Charges', 'Stitching Charges', 'Transport Charges'
 }
 expect('quotation shows edited stitching qty 45', quotationHtml, '45');
 expect('quotation grand total 26,650', quotationHtml, '26,650');
+expect('quotation aggregates same track type quantity', quotationHtml, '9 <small>R.ft</small>');
+expect('quotation aggregates same track type total', quotationHtml, '₹1,980.00');
+expect('quotation hides room-wise accessory area names', quotationHtml, 'Living Room');
 
 console.log('--- GST bill PDF ---');
 for (const label of ['Material handling', 'Packing &amp; crating', 'Rod bending']) {
