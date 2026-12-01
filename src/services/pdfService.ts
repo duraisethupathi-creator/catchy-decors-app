@@ -225,8 +225,8 @@ export function buildQuotationHtml(
       current.total += Number(a.total) || 0;
       groups.set(key, current);
     }
-    return [...groups.values()].map((value) => ({
-      id: `quotation-track-${key}`,
+    return [...groups.entries()].map(([key, value]) => ({
+      id: `quotation-track-${key.replace(/[^a-z0-9]+/g, '-')}`,
       area_name: '',
       track_type: value.label,
       width: 0,
