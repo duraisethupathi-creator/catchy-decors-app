@@ -84,8 +84,10 @@ export default function QuotationDetail() {
       await FileSystem.copyAsync({ from: uri, to: namedUri });
       toast(kind === 'gst' ? 'GST Tax Invoice ready' : kind === 'bill' ? 'Bill Without GST ready' : 'Quotation PDF ready');
       return namedUri;
-    } catch {
-      toast('PDF generation failed');
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error('[Catchy Decors] PDF generation failed:', error);
+      Alert.alert('PDF generation failed', detail.slice(0, 220) || 'Unknown PDF error. Please try again.');
       return null;
     } finally {
       setBusy(false);
