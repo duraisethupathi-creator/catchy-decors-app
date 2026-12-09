@@ -389,7 +389,7 @@ export default function NewQuotation() {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      toast(`Generate quotation failed: ${message || 'Unknown error'}`);
+      Alert.alert('Generate quotation failed', message || 'Unknown error', [{ text: 'OK' }]);
     } finally {
       setSaving(false);
     }
