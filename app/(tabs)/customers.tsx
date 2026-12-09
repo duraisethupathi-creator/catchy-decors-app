@@ -61,7 +61,8 @@ export default function Customers() {
   }
 
   function newMeasurementFor(c: Customer) {
-    router.push(`/measurement/new?customerId=${c.id}` as never);
+    const freshToken = `${Date.now()}`;
+    router.push(`/measurement/new?customerId=${c.id}&fresh=1&freshToken=${freshToken}` as never);
   }
 
   async function downloadCustomerWorkPdf(c: Customer) {
