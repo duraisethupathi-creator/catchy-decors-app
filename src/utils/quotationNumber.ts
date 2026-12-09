@@ -104,7 +104,7 @@ export async function nextQuotationNumber(): Promise<string> {
     seq = await nextSequence(t, year);
   } else {
     throw new Error(
-      'Could not reserve a unique quotation number from Supabase. Apply the quotation sequence SQL migration in Supabase, then try again. ' +
+      'Supabase quotation-number RPC failed. Check the full server response below: ' +
       (allocated.error ?? '')
     );
   }
