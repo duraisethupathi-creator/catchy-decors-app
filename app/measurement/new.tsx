@@ -81,7 +81,7 @@ const readMosquitoMeta = (value?: string) => {
 };
 
 export default function Measurements() {
-  const params = useLocalSearchParams<{ customerId?: string; fresh?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string; fresh?: string; freshToken?: string }>();
   const [customerId, setCustomerId] = useState<string>('');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<ProductKey[]>([]);
@@ -89,11 +89,13 @@ export default function Measurements() {
   const [activeId, setActiveId] = useState<string>('');
   const [draftSaved, setDraftSaved] = useState(true);
   const hydrated = useRef(false);
+  const freshHandledToken = useRef('');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
+        hydrated.current = false;
         let cid = params.customerId ?? (await AsyncStorage.getItem('cd_current_customer')) ?? '';
         if (!cid) {
           router.replace('/customer/new?mode=measurement');
@@ -101,8 +103,10 @@ export default function Measurements() {
         }
         setCustomerId(cid);
         setCustomer(await getCustomer(cid));
-        const isFresh = params.fresh === '1';
+        const freshToken = String(params.freshToken ?? '');
+        const isFresh = params.fresh === '1' && !!freshToken && freshToken !== freshHandledToken.current;
         if (isFresh) {
+          freshHandledToken.current = freshToken;
           await saveMeasurements(cid, []);
           await saveAccessories(cid, []);
           setRows([]); setSelectedProducts([]); setActiveId('');
