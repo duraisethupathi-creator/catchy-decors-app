@@ -22,6 +22,7 @@ import {
   saveMeasurements,
   loadDraftAccessories,
   saveAccessories,
+  clearChargesDraft,
 } from '../../src/services/measurementService';
 import { getCustomer } from '../../src/services/customerService';
 import type { Customer } from '../../src/types/customer';
@@ -109,6 +110,8 @@ export default function Measurements() {
           freshHandledToken.current = freshToken;
           await saveMeasurements(cid, []);
           await saveAccessories(cid, []);
+          await clearChargesDraft(cid);
+          await AsyncStorage.removeItem(`cd_reference_photos_draft_${cid}`);
           setRows([]); setSelectedProducts([]); setActiveId('');
         }
         const draft = isFresh ? [] : await loadDraftMeasurements(cid);
