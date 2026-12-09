@@ -146,7 +146,7 @@ export default function Measurements() {
         }
         hydrated.current = true;
       })();
-    }, [params.customerId, params.fresh])
+    }, [params.customerId, params.fresh, params.freshToken])
   );
 
   function addRow(product: ProductKey) {
