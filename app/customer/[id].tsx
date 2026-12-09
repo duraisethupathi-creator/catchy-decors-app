@@ -118,7 +118,7 @@ export default function CustomerDetail() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-        <Button title="Measurements" icon="resize" variant="accent" style={{ flex: 1 }} onPress={() => router.push(`/measurement/new?customerId=${customer.id}` as never)} />
+        <Button title="Measurements" icon="resize" variant="accent" style={{ flex: 1 }} onPress={() => router.push(`/measurement/new?customerId=${customer.id}&fresh=1&freshToken=${Date.now()}` as never)} />
         <Button title="Quotation" icon="document" style={{ flex: 1 }} onPress={() => router.push(`/quotation/new?customerId=${customer.id}` as never)} />
       </View>
       <Button title="Download Measurements & Fabric PDF" icon="download-outline" variant="outline" style={{ marginTop: 10 }} onPress={downloadMeasurementsPdf} />
