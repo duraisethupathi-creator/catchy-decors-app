@@ -331,37 +331,68 @@ export default function NewQuotation() {
   }
 
   async function onSavePreview() {
-    await persistDrafts();
-    if (!customer) return;
-    const accessories: Accessory[] = accRows.map((r) => ({
-      id: r.id,
-      customer_id: customer.id,
-      area_name: r.area,
-      track_type: r.trackType,
-      width: Number(r.width) || 0,
-      quantity: accQty(r),
-      price: Number(r.price) || 0,
-      total: accTotal(r),
-    }));
-    const otherChargesTotal = otherChargesTotalFrom(bundle.totals);
-    const num = await nextQuotationNumber();
-    const q = await saveQuotation({
-      quotation_number: num,
-      customer,
-      items,
-      accessories,
-      charges: bundle.charges,
-      subtotal: round2(subtotal),
-      accessories_total: round2(accessoriesTotal),
-      other_charges: otherChargesTotal,
-      discount: bundle.totals.discount,
-      grand_total: grandTotal,
-      status: 'draft',
-      reference_photos: referencePhotos,
-    });
-    const { commitQuotation } = await import('../../src/services/quotationService');
-    await commitQuotation(q, customer.id);
-    router.replace(`/quotation/preview?id=${q.id}`);
+    if (saving) return;
+    if (!customer) {
+      toast('No customer selected');
+      return;
+    }
+    if (items.length === 0 && accRows.length === 0) {
+      toast('Add measurements or accessories first');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await persistDrafts();
+      const accessories: Accessory[] = accRows.map((r) => ({
+        id: r.id,
+        customer_id: customer.id,
+        area_name: r.area,
+        track_type: r.trackType,
+        width: Number(r.width) || 0,
+        quantity: accQty(r),
+        price: Number(r.price) || 0,
+        total: accTotal(r),
+      }));
+      const otherChargesTotal = otherChargesTotalFrom(bundle.totals);
+      const num = await nextQuotationNumber();
+      const q = await saveQuotation({
+        quotation_number: num,
+        customer,
+        items,
+        accessories,
+        charges: bundle.charges,
+        subtotal: round2(subtotal),
+        accessories_total: round2(accessoriesTotal),
+        other_charges: otherChargesTotal,
+        discount: bundle.totals.discount,
+        grand_total: grandTotal,
+        status: 'draft',
+        reference_photos: referencePhotos,
+      });
+
+      // The quotation is already safely stored locally. A secondary measurement
+      // archive/sync error must not prevent the user from opening its preview.
+      let commitWarning = '';
+      try {
+        const { commitQuotation } = await import('../../src/services/quotationService');
+        await commitQuotation(q, customer.id);
+      } catch (commitError) {
+        commitWarning = commitError instanceof Error ? commitError.message : String(commitError);
+      }
+
+      router.replace(`/quotation/preview?id=${encodeURIComponent(q.id)}`);
+      if (commitWarning) {
+        toast(`Quotation saved; measurement archive needs attention: ${commitWarning}`);
+      } else {
+        toast(`Quotation ${q.quotation_number} ready for preview`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      toast(`Generate quotation failed: ${message || 'Unknown error'}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
