@@ -1,18 +1,22 @@
+SELECT
+    current_database() AS database_name,
+    current_schema() AS schema_name;
 
--- Catchy Decors: Measurement Sync Migration
--- Existing measurement data will be preserved.
-
-ALTER TABLE public.measurements
-  ADD COLUMN IF NOT EXISTS fabric_type TEXT,
-  ADD COLUMN IF NOT EXISTS fabric_area NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS fabric_quantity_mtr NUMERIC,
-  ADD COLUMN IF NOT EXISTS lining_type TEXT,
-  ADD COLUMN IF NOT EXISTS lining_fabric TEXT,
-  ADD COLUMN IF NOT EXISTS lining_quantity NUMERIC,
-  ADD COLUMN IF NOT EXISTS lining_price NUMERIC,
-  ADD COLUMN IF NOT EXISTS lining_total NUMERIC,
-  ADD COLUMN IF NOT EXISTS part NUMERIC,
-  ADD COLUMN IF NOT EXISTS measurement_unit TEXT,
-  ADD COLUMN IF NOT EXISTS gst_percent NUMERIC;
-
-NOTIFY pgrst, 'reload schema';
+SELECT column_name
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'measurements'
+  AND column_name IN (
+    'fabric_quantity_mtr',
+    'fabric_type',
+    'fabric_area',
+    'lining_type',
+    'lining_fabric',
+    'lining_quantity',
+    'lining_price',
+    'lining_total',
+    'part',
+    'measurement_unit',
+    'gst_percent'
+  )
+ORDER BY column_name;
