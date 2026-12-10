@@ -117,6 +117,72 @@ export default function QuotationDetail() {
     }
   }
 
+  async function shareWorkDetailsPdf(): Promise<void> {
+    try {
+      setBusy(true);
+      const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const detail = (value?: string) => {
+        if (!value) return '';
+        try {
+          const meta = JSON.parse(value);
+          if (meta?.__mosquitoMeta === 1) {
+            return [meta.description, meta.frameColor ? `Frame: ${meta.frameColor}` : '', meta.openMethod ? `Opening: ${meta.openMethod}` : '', meta.leftOpenCount !== undefined ? `Left open: ${meta.leftOpenCount}` : '', meta.rightOpenCount !== undefined ? `Right open: ${meta.rightOpenCount}` : '', meta.doorSplitCount ? `Door splits: ${meta.doorSplitCount}` : '', meta.additionalSqft ? `Additional area: ${meta.additionalSqft} sq.ft` : ''].filter(Boolean).join(' · ');
+          }
+        } catch {}
+        return value;
+      };
+      const items = q!.items ?? [];
+      const accessories = q!.accessories ?? [];
+      const photos = q!.reference_photos ?? [];
+      if (!items.length && !accessories.length && !photos.length) {
+        Alert.alert('No Work Details', 'இந்த quotation-க்கு measurements, accessories அல்லது reference photos இல்லை.');
+        return;
+      }
+      const measurementRows = items.map((m, i) => {
+        const fabric = [detail(m.fabric_type), m.fabric_area ? `Fabric area: ${m.fabric_area} sq.ft` : '', m.fabric_quantity_mtr ? `Fabric required: ${m.fabric_quantity_mtr} mtr` : ''].filter(Boolean).join(' · ');
+        const lining = m.lining_type ? `${m.lining_type}${m.lining_fabric ? ` — ${m.lining_fabric}` : ''}${m.lining_quantity ? ` · ${m.lining_quantity} mtr` : ''}` : '';
+        return `<tr><td>${i + 1}</td><td>${esc(m.area_name)}</td><td>${esc(getProduct(m.product_type).name)} ${esc(m.type || '')}</td><td>${esc(m.width)} × ${esc(m.height)} ${esc(m.measurement_unit || 'inch')}</td><td>${esc(m.part ?? '')}</td><td>${esc(fabric)}</td><td>${esc(lining)}</td><td>${Number(m.quantity || 0).toFixed(2)}</td></tr>`;
+      }).join('');
+      const accessoryRows = accessories.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.area_name)}</td><td>${esc(a.track_type)}</td><td>${esc(a.width)} inch</td><td>${esc(a.part ?? '')}</td><td>${Number(a.quantity || 0).toFixed(2)}</td></tr>`).join('');
+      const photoHtml = photos.map((photo) => `<div class="photo"><b>${esc(photo.area_name || 'General')} — ${esc(photo.label || 'Reference Photo')}</b><img src="${esc(photo.data_uri)}" /></div>`).join('');
+      const html = `<!doctype html><html><head><meta charset="utf-8"/><style>
+        @page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#17213d;font-size:10px}
+        h1{font-size:20px;color:#101D4A;margin:0 0 4px}h2{font-size:14px;color:#101D4A;margin:20px 0 8px}
+        .muted{color:#667085;font-size:9px;margin-top:3px}
+        table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:8.5px}
+        th{background:#101D4A;color:#fff;padding:6px;text-align:left}td{padding:6px;border:1px solid #e3e6ed;vertical-align:top}
+        tr{page-break-inside:avoid}.photo{page-break-inside:avoid;margin:12px 0 18px}.photo img{display:block;max-width:100%;max-height:230px;object-fit:contain;margin-top:8px;border:1px solid #e3e6ed;padding:4px}
+        .empty{color:#667085;font-style:italic}
+      </style></head><body>
+        <h1>CATCHY DECORS</h1><h2>Work Details — ${esc(q!.quotation_number)}</h2>
+        <b>${esc(q!.customer_name || '')}</b><div class="muted">${esc(q!.customer_phone || '')} · ${esc(formatDate(q!.quotation_date))}</div>
+        <h2>Measurements & Fabric Details (${items.length})</h2>
+        ${items.length ? `<table><tr><th>S.No</th><th>Room / Area</th><th>Product / Type</th><th>Size</th><th>Part</th><th>Fabric / Material</th><th>Lining</th><th>Qty</th></tr>${measurementRows}</table>` : '<p class="empty">No measurement records.</p>'}
+        <h2>Accessories Details (${accessories.length})</h2>
+        ${accessories.length ? `<table><tr><th>S.No</th><th>Room / Area</th><th>Accessory / Track</th><th>Width</th><th>Part</th><th>Qty / Length</th></tr>${accessoryRows}</table>` : '<p class="empty">No accessories records.</p>'}
+        <h2>Reference Photos (${photos.length})</h2>${photoHtml || '<p class="empty">No reference photos attached.</p>'}
+      </body></html>`;
+      const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+      const safeNumber = q!.quotation_number.replace(/[^a-zA-Z0-9_-]/g, '-');
+      const namedUri = `${FileSystem.cacheDirectory}Catchy-Decors-Work-Details-${safeNumber}.pdf`;
+      const existing = await FileSystem.getInfoAsync(namedUri);
+      if (existing.exists) await FileSystem.deleteAsync(namedUri, { idempotent: true });
+      await FileSystem.copyAsync({ from: uri, to: namedUri });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(namedUri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Work Details — ${q!.quotation_number}` });
+      } else {
+        const contentUri = await FileSystem.getContentUriAsync(namedUri);
+        await IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: contentUri, flags: 1, type: 'application/pdf' });
+      }
+      toast(`Work Details PDF ready — ${q!.quotation_number}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      Alert.alert('Work Details PDF failed', message.slice(0, 220) || 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function sharePdf(kind: 'quotation' | 'bill' | 'gst'): Promise<void> {
     const uri = await pdf(kind);
     if (!uri || !(await Sharing.isAvailableAsync())) return;
@@ -260,6 +326,8 @@ export default function QuotationDetail() {
         <View style={styles.card}>
           <Text style={styles.sec}>PDF & Billing</Text>
           <Button title="Quotation PDF" icon="document-text-outline" variant="accent" onPress={() => previewPdf('quotation')} disabled={busy} />
+          <View style={{ height: 8 }} />
+          <Button title="Download Work Details PDF" icon="download-outline" variant="outline" onPress={shareWorkDetailsPdf} disabled={busy} />
           <View style={{ height: 8 }} />
           <Button title="Bill Without GST" icon="receipt-outline" variant="outline" onPress={() => previewPdf('bill')} disabled={busy} />
           <View style={{ height: 8 }} />
