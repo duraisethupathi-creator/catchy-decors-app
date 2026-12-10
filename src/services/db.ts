@@ -155,6 +155,40 @@ function cleanRow(row: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/**
+ * Postgres ON CONFLICT cannot update the same target row twice in one INSERT.
+ * Local-first stores can contain duplicate copies of a measurement id after
+ * repeated saves/restores. Keep one row per primary key before bulk upsert.
+ * When duplicates exist, prefer the row with the newest available timestamp;
+ * otherwise keep the last copy (the most recently appended local version).
+ */
+function dedupeRowsById(rows: Record<string, unknown>[]): {
+  rows: Record<string, unknown>[];
+  removed: number;
+} {
+  const byId = new Map<string, Record<string, unknown>>();
+  const withoutId: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    const id = String(row.id ?? '').trim();
+    if (!id) {
+      withoutId.push(row);
+      continue;
+    }
+    const previous = byId.get(id);
+    if (!previous) {
+      byId.set(id, row);
+      continue;
+    }
+    const previousStamp = String(previous.updated_at ?? previous.created_at ?? '');
+    const nextStamp = String(row.updated_at ?? row.created_at ?? '');
+    if (!previousStamp || !nextStamp || nextStamp >= previousStamp) {
+      byId.set(id, row);
+    }
+  }
+  const result = [...byId.values(), ...withoutId];
+  return { rows: result, removed: rows.length - result.length };
+}
+
 async function readStore(store: string): Promise<Record<string, unknown>[]> {
   try {
     const raw = await AsyncStorage.getItem(store);
@@ -176,10 +210,19 @@ export async function pushToSupabase(): Promise<{ ok: boolean; detail: string }>
   let failed = 0;
 
   for (const { table, store } of SYNC_TARGETS) {
-    const rows = (await readStore(store)).map(cleanRow);
+    const storedRows = (await readStore(store)).map(cleanRow);
+    // Measurements may have duplicate ids in older local stores. Remove only
+    // duplicate copies of the same primary key; never discard distinct records.
+    const deduped = table === 'measurements'
+      ? dedupeRowsById(storedRows)
+      : { rows: storedRows, removed: 0 };
+    const rows = deduped.rows;
     if (rows.length === 0) {
       lines.push(`${table}: nothing local`);
       continue;
+    }
+    if (deduped.removed > 0) {
+      lines.push(`${table}: removed ${deduped.removed} duplicate local IDs before upload`);
     }
     let sent = 0;
     for (let i = 0; i < rows.length; i += 100) {
