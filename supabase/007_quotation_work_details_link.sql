@@ -1,11 +1,12 @@
 -- Link measurement and accessory rows to the quotation that owns them.
--- Existing rows remain NULL; no customer or quotation data is deleted or reassigned.
+-- quotations.id is TEXT in the deployed schema. Existing rows remain NULL;
+-- no customer or quotation data is deleted or reassigned.
 alter table public.measurements
-  add column if not exists quotation_id uuid
+  add column if not exists quotation_id text
   references public.quotations(id) on delete set null;
 
 alter table public.accessories
-  add column if not exists quotation_id uuid
+  add column if not exists quotation_id text
   references public.quotations(id) on delete set null;
 
 create index if not exists measurements_quotation_idx
