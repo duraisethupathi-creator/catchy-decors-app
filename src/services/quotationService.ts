@@ -170,10 +170,10 @@ export async function commitQuotation(
   quotation: Quotation,
   customerId: string
 ): Promise<void> {
-  if (quotation.items?.length) await appendMeasurements(quotation.items);
+  if (quotation.items?.length) await appendMeasurements(quotation.items, quotation.id);
   if (quotation.accessories?.length) {
     const { appendAccessories } = await import('./measurementService');
-    await appendAccessories(quotation.accessories);
+    await appendAccessories(quotation.accessories, quotation.id);
   }
   await clearDraftMeasurements(customerId);
   await clearDraftAccessories(customerId);
