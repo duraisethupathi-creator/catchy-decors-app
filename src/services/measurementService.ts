@@ -60,12 +60,15 @@ export async function getAllMeasurements(): Promise<Measurement[]> {
   return loadAll<Measurement>(MEAS_STORE);
 }
 
-export async function appendMeasurements(rows: Measurement[]): Promise<void> {
+export async function appendMeasurements(rows: Measurement[], quotationId?: string): Promise<void> {
   const all = await getAllMeasurements();
-  await saveAll(MEAS_STORE, [...all, ...rows]);
-  for (const r of rows) {
-    await AsyncStorage.setItem(`cd_measurements_${r.id}`, JSON.stringify(r));
-    await queueForSync('measurements', r.id);
+  const linkedRows = rows.map((row) => quotationId ? { ...row, quotation_id: quotationId } : row);
+  const byId = new Map(all.map((row) => [row.id, row]));
+  for (const row of linkedRows) byId.set(row.id, { ...byId.get(row.id), ...row });
+  await saveAll(MEAS_STORE, Array.from(byId.values()));
+  for (const row of linkedRows) {
+    await AsyncStorage.setItem(`cd_measurements_${row.id}`, JSON.stringify(row));
+    await queueForSync('measurements', row.id);
   }
 }
 
@@ -100,13 +103,16 @@ export async function getAllAccessories(): Promise<Accessory[]> {
   return loadAll<Accessory>('cd_accessories');
 }
 
-export async function appendAccessories(rows: Accessory[]): Promise<void> {
+export async function appendAccessories(rows: Accessory[], quotationId?: string): Promise<void> {
   const store = 'cd_accessories';
   const all = await loadAll<Accessory>(store);
-  await saveAll(store, [...all, ...rows]);
-  for (const r of rows) {
-    await AsyncStorage.setItem(`cd_accessories_${r.id}`, JSON.stringify(r));
-    await queueForSync('accessories', r.id);
+  const linkedRows = rows.map((row) => quotationId ? { ...row, quotation_id: quotationId } : row);
+  const byId = new Map(all.map((row) => [row.id, row]));
+  for (const row of linkedRows) byId.set(row.id, { ...byId.get(row.id), ...row });
+  await saveAll(store, Array.from(byId.values()));
+  for (const row of linkedRows) {
+    await AsyncStorage.setItem(`cd_accessories_${row.id}`, JSON.stringify(row));
+    await queueForSync('accessories', row.id);
   }
 }
 
