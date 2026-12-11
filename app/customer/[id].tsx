@@ -86,7 +86,7 @@ export default function CustomerDetail() {
       accessories.forEach((row) => usedAccessoryIds.add(row.id));
       const photos = q.reference_photos ?? [];
       const photoHtml = photos.length ? photos.map((photo, i) => `<div class="photo"><b>${esc(photo.area_name || 'General')} — ${esc(photo.label || `Reference Photo ${i + 1}`)}</b><img src="${photo.data_uri}" /></div>`).join('') : '<p class="sub">No reference photos attached.</p>';
-      const missingHistoricLink = (snapshotItems.length === 0 && linkedItems.length === 0) || (snapshotAccessories.length === 0 && linkedAccessories.length === 0);
+      const missingHistoricLink = snapshotItems.length === 0 && linkedItems.length === 0 && snapshotAccessories.length === 0 && linkedAccessories.length === 0;
       return `<section class="quote"><h2>Quotation: ${esc(q.quotation_number || '')}</h2><p class="sub">${esc(new Date(q.quotation_date).toLocaleDateString('en-IN'))} · ${esc((q.work_status ?? q.status ?? '').toString().replace(/_/g, ' ').toUpperCase())}</p>${missingHistoricLink ? '<p class="notice">Some older work details may not be linked to this quotation. Unassigned records are listed separately to avoid showing them under the wrong quotation.</p>' : ''}<h3>Measurements & Fabric Details</h3>${measurementTable(items)}<h3>Accessories Details</h3>${accessoryTable(accessories)}<h3>Reference Photos</h3>${photoHtml}</section>`;
     }).join('');
     const legacyMeasurements = mergeById(savedMeasurements.filter(row => row.customer_id === customer.id && !usedMeasurementIds.has(row.id)), draftMeasurements.filter(row => !usedMeasurementIds.has(row.id)));
