@@ -61,26 +61,39 @@ export default function CustomerDetail() {
       } catch {}
       return value;
     };
+    const mergeById = <T extends { id: string }>(first: T[], second: T[]) => {
+      const map = new Map<string, T>();
+      first.forEach((row) => map.set(row.id, row));
+      second.forEach((row) => map.set(row.id, { ...map.get(row.id), ...row } as T));
+      return Array.from(map.values());
+    };
     const measurementTable = (rows: any[]) => rows.length ? `<table><tr><th>S.No</th><th>Room / Area</th><th>Product / Type</th><th>Size</th><th>Part</th><th>Fabric / Material Details</th><th>Lining Details</th><th>Qty</th></tr>${rows.map((m, i) => {
       const fabric = [detail(m.fabric_type), m.fabric_area ? `Fabric area: ${m.fabric_area} sq.ft` : '', m.fabric_quantity_mtr ? `Fabric required: ${m.fabric_quantity_mtr} mtr` : ''].filter(Boolean).join(' · ');
       const lining = m.lining_type ? `${m.lining_type}${m.lining_fabric ? ` — ${m.lining_fabric}` : ''}${m.lining_quantity ? ` · ${m.lining_quantity} mtr` : ''}` : '';
       return `<tr><td>${i + 1}</td><td>${esc(m.area_name)}</td><td>${esc(getProduct(m.product_type).name)} ${esc(m.type || '')}</td><td>${esc(m.width)} × ${esc(m.height)} ${esc(m.measurement_unit || 'inch')}</td><td>${esc(m.part ?? '')}</td><td>${esc(fabric)}</td><td>${esc(lining)}</td><td>${Number(m.quantity || 0).toFixed(2)}</td></tr>`;
-    }).join('')}</table>` : '<p class="sub">No measurement records for this quotation.</p>';
-    const accessoryTable = (rows: any[]) => rows.length ? `<table><tr><th>S.No</th><th>Room / Area</th><th>Accessory / Track</th><th>Width</th><th>Part</th><th>Qty / Length</th><th>Rate</th><th>Amount</th></tr>${rows.map((item, i) => `<tr><td>${i + 1}</td><td>${esc(item.area_name)}</td><td>${esc(item.track_type)}</td><td>${esc(item.width)} inch</td><td>${esc(item.part ?? '')}</td><td>${Number(item.quantity || 0).toFixed(2)}</td><td>₹${Number(item.price || 0).toLocaleString('en-IN')}</td><td>₹${Number(item.total || 0).toLocaleString('en-IN')}</td></tr>`).join('')}</table>` : '<p class="sub">No accessories for this quotation.</p>';
+    }).join('')}</table>` : '<p class="sub">No measurement records linked to this quotation.</p>';
+    const accessoryTable = (rows: any[]) => rows.length ? `<table><tr><th>S.No</th><th>Room / Area</th><th>Accessory / Track</th><th>Width</th><th>Part</th><th>Qty / Length</th></tr>${rows.map((item, i) => `<tr><td>${i + 1}</td><td>${esc(item.area_name)}</td><td>${esc(item.track_type)}</td><td>${esc(item.width)} inch</td><td>${esc(item.part ?? '')}</td><td>${Number(item.quantity || 0).toFixed(2)}</td></tr>`).join('')}</table>` : '<p class="sub">No accessories linked to this quotation.</p>';
+    const usedMeasurementIds = new Set<string>();
+    const usedAccessoryIds = new Set<string>();
     const quoteSections = quotations.map((q) => {
+      const snapshotItems = q.items ?? [];
+      const snapshotAccessories = q.accessories ?? [];
+      const linkedItems = savedMeasurements.filter((row) => row.customer_id === customer.id && row.quotation_id === q.id);
+      const linkedAccessories = savedAccessories.filter((row) => row.customer_id === customer.id && row.quotation_id === q.id);
+      const items = mergeById(snapshotItems, linkedItems);
+      const accessories = mergeById(snapshotAccessories, linkedAccessories);
+      items.forEach((row) => usedMeasurementIds.add(row.id));
+      accessories.forEach((row) => usedAccessoryIds.add(row.id));
       const photos = q.reference_photos ?? [];
       const photoHtml = photos.length ? photos.map((photo, i) => `<div class="photo"><b>${esc(photo.area_name || 'General')} — ${esc(photo.label || `Reference Photo ${i + 1}`)}</b><img src="${photo.data_uri}" /></div>`).join('') : '<p class="sub">No reference photos attached.</p>';
-      return `<section class="quote"><h2>Quotation: ${esc(q.quotation_number || '')}</h2><p class="sub">${esc(new Date(q.quotation_date).toLocaleDateString('en-IN'))} · ${esc((q.work_status ?? q.status ?? '').toString().replace(/_/g, ' ').toUpperCase())}</p><h3>Measurements & Fabric Details</h3>${measurementTable(q.items ?? [])}<h3>Accessories Details</h3>${accessoryTable(q.accessories ?? [])}<h3>Reference Photos</h3>${photoHtml}</section>`;
+      const missingHistoricLink = (snapshotItems.length === 0 && linkedItems.length === 0) || (snapshotAccessories.length === 0 && linkedAccessories.length === 0);
+      return `<section class="quote"><h2>Quotation: ${esc(q.quotation_number || '')}</h2><p class="sub">${esc(new Date(q.quotation_date).toLocaleDateString('en-IN'))} · ${esc((q.work_status ?? q.status ?? '').toString().replace(/_/g, ' ').toUpperCase())}</p>${missingHistoricLink ? '<p class="notice">Some older work details may not be linked to this quotation. Unassigned records are listed separately to avoid showing them under the wrong quotation.</p>' : ''}<h3>Measurements & Fabric Details</h3>${measurementTable(items)}<h3>Accessories Details</h3>${accessoryTable(accessories)}<h3>Reference Photos</h3>${photoHtml}</section>`;
     }).join('');
-    // Keep older customer-level records that are not linked to any quotation.
-    const linkedMeasurementIds = new Set(quotations.flatMap(q => (q.items ?? []).map((m: any) => m.id)));
-    const linkedAccessoryIds = new Set(quotations.flatMap(q => (q.accessories ?? []).map((a: any) => a.id)));
-    const legacyMeasurements = [...savedMeasurements.filter(row => row.customer_id === customer.id), ...draftMeasurements].filter(row => !linkedMeasurementIds.has(row.id));
-    const legacyAccessories = [...savedAccessories.filter(row => row.customer_id === customer.id), ...draftAccessories].filter(row => !linkedAccessoryIds.has(row.id));
-    const legacySection = legacyMeasurements.length || legacyAccessories.length ? `<section class="quote"><h2>Other Customer Records (Not Linked to a Quotation)</h2><h3>Measurements & Fabric Details</h3>${measurementTable(legacyMeasurements)}<h3>Accessories Details</h3>${accessoryTable(legacyAccessories)}</section>` : '';
+    const legacyMeasurements = mergeById(savedMeasurements.filter(row => row.customer_id === customer.id && !usedMeasurementIds.has(row.id)), draftMeasurements.filter(row => !usedMeasurementIds.has(row.id)));
+    const legacyAccessories = mergeById(savedAccessories.filter(row => row.customer_id === customer.id && !usedAccessoryIds.has(row.id)), draftAccessories.filter(row => !usedAccessoryIds.has(row.id)));
+    const legacySection = legacyMeasurements.length || legacyAccessories.length ? `<section class="quote"><h2>Unassigned Customer Records</h2><p class="notice">These older records do not contain a quotation link. They are shown separately so they are not mixed with the wrong quotation.</p><h3>Measurements & Fabric Details</h3>${measurementTable(legacyMeasurements)}<h3>Accessories Details</h3>${accessoryTable(legacyAccessories)}</section>` : '';
     if (!quotations.length && !legacyMeasurements.length && !legacyAccessories.length) return;
-
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#17213d;font-size:11px}h1{color:#101D4A;margin-bottom:4px}h2{font-size:16px;color:#101D4A;margin:22px 0 8px}h3{font-size:12px;color:#26365f;margin:16px 0 7px}.sub{color:#667085;font-size:9px}table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:9px;table-layout:auto}th{background:#101D4A;color:#fff;padding:6px;text-align:left}td{padding:6px;border:1px solid #e3e6ed;vertical-align:top}tr{page-break-inside:avoid}.quote{page-break-before:always}.quote:first-of-type{page-break-before:auto}.photo{page-break-inside:avoid;margin:12px 0 18px}.photo img{display:block;max-width:100%;max-height:230px;object-fit:contain;margin-top:8px;border:1px solid #e3e6ed;padding:4px}</style></head><body><h1>CATCHY DECORS</h1><h2>Customer Work Details</h2><b>${esc(customer.name)}</b><br>${esc(customer.phone)}<br>${esc(customer.address || '')}<br><span class="sub">Generated: ${new Date().toLocaleDateString('en-IN')}</span>${quoteSections}${legacySection}</body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#17213d;font-size:11px}h1{color:#101D4A;margin-bottom:4px}h2{font-size:16px;color:#101D4A;margin:22px 0 8px}h3{font-size:12px;color:#26365f;margin:16px 0 7px}.sub{color:#667085;font-size:9px}.notice{background:#fff7e8;border:1px solid #f2d49a;padding:7px;color:#76520b;font-size:9px}table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:9px;table-layout:auto}th{background:#101D4A;color:#fff;padding:6px;text-align:left}td{padding:6px;border:1px solid #e3e6ed;vertical-align:top}tr{page-break-inside:avoid}.quote{page-break-before:always}.photo{page-break-inside:avoid;margin:12px 0 18px}.photo img{display:block;max-width:100%;max-height:230px;object-fit:contain;margin-top:8px;border:1px solid #e3e6ed;padding:4px}</style></head><body><h1>CATCHY DECORS</h1><h2>Customer Work Details</h2><b>${esc(customer.name)}</b><br>${esc(customer.phone)}<br>${esc(customer.address || '')}<br><span class="sub">Generated: ${new Date().toLocaleDateString('en-IN')}</span>${quoteSections}${legacySection}</body></html>`;
     const file = await Print.printToFileAsync({ html });
     try {
       const contentUri = await (await import('expo-file-system')).getContentUriAsync(file.uri);
@@ -89,7 +102,6 @@ export default function CustomerDetail() {
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Open Customer Work Details PDF' });
     }
   }
-
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <View style={styles.header}>
