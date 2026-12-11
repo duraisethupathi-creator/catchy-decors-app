@@ -3,6 +3,8 @@ import type { ProductKey } from '../constants/products';
 export interface Measurement {
   id: string;
   customer_id: string;
+  /** Owning quotation for customer-level work-detail grouping. */
+  quotation_id?: string;
   product_type: ProductKey;
   area_name: string;
   type?: string;
@@ -37,6 +39,8 @@ export interface Measurement {
 export interface Accessory {
   id: string;
   customer_id: string;
+  /** Owning quotation for customer-level work-detail grouping. */
+  quotation_id?: string;
   area_name: string;
   track_type: string;
   /** Manual curtain Part value. */
