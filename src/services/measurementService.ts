@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadAll, saveAll, queueForSync, queueDeleteForSync, uuid } from './db';
+import { loadAll, saveAll, queueForSync, queueManyForSync, queueDeleteForSync, uuid } from './db';
 import { getSession } from './authService';
 import { calcQuantityFor, calculateTotal } from '../utils/calculations';
 import { getProduct } from '../constants/products';
@@ -66,10 +66,10 @@ export async function appendMeasurements(rows: Measurement[], quotationId?: stri
   const byId = new Map(all.map((row) => [row.id, row]));
   for (const row of linkedRows) byId.set(row.id, { ...byId.get(row.id), ...row });
   await saveAll(MEAS_STORE, Array.from(byId.values()));
-  for (const row of linkedRows) {
-    await AsyncStorage.setItem(`cd_measurements_${row.id}`, JSON.stringify(row));
-    await queueForSync('measurements', row.id);
-  }
+  await Promise.all(linkedRows.map((row) =>
+    AsyncStorage.setItem(`cd_measurements_${row.id}`, JSON.stringify(row))
+  ));
+  await queueManyForSync('measurements', linkedRows.map((row) => row.id));
 }
 
 export async function deleteMeasurement(id: string): Promise<void> {
@@ -110,10 +110,10 @@ export async function appendAccessories(rows: Accessory[], quotationId?: string)
   const byId = new Map(all.map((row) => [row.id, row]));
   for (const row of linkedRows) byId.set(row.id, { ...byId.get(row.id), ...row });
   await saveAll(store, Array.from(byId.values()));
-  for (const row of linkedRows) {
-    await AsyncStorage.setItem(`cd_accessories_${row.id}`, JSON.stringify(row));
-    await queueForSync('accessories', row.id);
-  }
+  await Promise.all(linkedRows.map((row) =>
+    AsyncStorage.setItem(`cd_accessories_${row.id}`, JSON.stringify(row))
+  ));
+  await queueManyForSync('accessories', linkedRows.map((row) => row.id));
 }
 
 export async function saveChargesDraft(customerId: string, rows: OtherCharge[]): Promise<void> {
