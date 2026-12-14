@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loadAll, saveAll, queueForSync, queueManyForSync, queueDeleteForSync, uuid } from './db';
+import { loadAll, saveAll, queueManyForSync, queueDeleteForSync, uuid } from './db';
 import { getSession } from './authService';
 import { calcQuantityFor, calculateTotal } from '../utils/calculations';
 import { getProduct } from '../constants/products';
