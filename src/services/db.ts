@@ -60,6 +60,27 @@ export async function queueForSync(table: string, id: string): Promise<void> {
   }
 }
 
+/** Queue many records with one AsyncStorage read/write instead of one round-trip per row. */
+export async function queueManyForSync(table: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    const raw = await AsyncStorage.getItem('cd_sync_queue');
+    const queue: string[] = raw ? JSON.parse(raw) : [];
+    const entries = ids.map((id) => `${table}:${id}`);
+    const seen = new Set(queue);
+    for (const entry of entries) {
+      if (!seen.has(entry)) {
+        queue.push(entry);
+        seen.add(entry);
+      }
+    }
+    await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(queue));
+    await emit(await getSyncState());
+  } catch {
+    // Keep the local save successful even if offline queueing fails.
+  }
+}
+
 /** Persist deletes separately so pull-first sync cannot turn a tombstone into an upsert. */
 export async function queueDeleteForSync(table: string, id: string): Promise<void> {
   try {
