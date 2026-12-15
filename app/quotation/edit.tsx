@@ -446,6 +446,11 @@ export default function EditQuotation() {
         await commitQuotation(q, customer.id);
       }
       return q;
+    } catch (error) {
+      console.error('Quotation save failed:', error);
+      const message = error instanceof Error ? error.message : String(error);
+      toast(`Quotation could not be saved: ${message.slice(0, 150)}`);
+      return null;
     } finally {
       setSaving(false);
     }
@@ -470,14 +475,27 @@ export default function EditQuotation() {
   }
 
   async function onSavePreview() {
-    await persistDrafts();
-    if (!customer) return;
-    // Use the shared save path so editing an existing quotation updates its
-    // original ID/quotation number instead of allocating a new quotation.
-    const q = await save('draft');
-    if (q) {
-      toast(params.id ? `Quotation ${q.quotation_number} updated` : `Quotation ${q.quotation_number} created`);
-      router.replace(`/quotation/preview?id=${q.id}`);
+    if (saving) return;
+    if (!customer) {
+      toast('Customer details are still loading. Please try again.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await persistDrafts();
+      // Existing quotations are updated in place; the same ID and quotation
+      // number are retained before opening the preview.
+      const q = await save('draft');
+      if (q) {
+        toast(params.id ? `Quotation ${q.quotation_number} updated` : `Quotation ${q.quotation_number} created`);
+        router.replace(`/quotation/preview?id=${q.id}`);
+      }
+    } catch (error) {
+      console.error('Update quotation & preview failed:', error);
+      const message = error instanceof Error ? error.message : String(error);
+      toast(`Update failed: ${message.slice(0, 150)}`);
+    } finally {
+      setSaving(false);
     }
   }
 
