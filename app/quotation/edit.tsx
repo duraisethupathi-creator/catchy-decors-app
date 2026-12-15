@@ -392,6 +392,9 @@ export default function EditQuotation() {
     try {
       const { getQuotation, updateQuotation } = await import('../../src/services/quotationService');
       const existing = params.id ? await getQuotation(String(params.id)) : null;
+      if (params.id && !existing) {
+        throw new Error('The original quotation could not be found. No new quotation was created.');
+      }
       const num = existing?.quotation_number ?? await nextQuotationNumber();
       const accessories: Accessory[] = accRows.map((r) => ({
         id: r.id,
@@ -482,9 +485,8 @@ export default function EditQuotation() {
     }
     setSaving(true);
     try {
-      await persistDrafts();
-      // Existing quotations are updated in place; the same ID and quotation
-      // number are retained before opening the preview.
+      // The quotation save writes the current products, accessories and charges
+      // together. Do not block this action on a separate draft-only write.
       const q = await save('draft');
       if (q) {
         toast(params.id ? `Quotation ${q.quotation_number} updated` : `Quotation ${q.quotation_number} created`);
