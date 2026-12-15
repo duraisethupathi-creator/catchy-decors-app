@@ -320,10 +320,21 @@ export default function Measurements() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Measurements</Text>
-      <Text style={styles.sub}>{customer ? `${customer.name} · ${customer.phone}` : 'Loading customer…'}</Text>
+      <View style={styles.pageHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Measurements</Text>
+          <Text style={styles.sub}>{customer ? `${customer.name} · ${customer.phone}` : 'Loading customer…'}</Text>
+        </View>
+        <View style={styles.headerIcon}><Ionicons name="clipboard-outline" size={22} color={colors.navy} /></View>
+      </View>
 
-      <Text style={styles.sectionLabel}>Product Categories</Text>
+      <View style={styles.sectionHeading}>
+        <View>
+          <Text style={styles.sectionLabel}>Choose a product</Text>
+          <Text style={styles.sectionHint}>Select one category to enter its measurements</Text>
+        </View>
+        <Text style={styles.itemCount}>{rows.length} {rows.length === 1 ? 'item' : 'items'}</Text>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
         {PRODUCTS.map((p) => {
           const active = selectedProducts.includes(p.key);
@@ -342,8 +353,14 @@ export default function Measurements() {
 
       {activeRow ? (() => {
         const row=activeRow, def=getProduct(row.product), qty=quantityOf(row), tot=totalOf(row);
-        return <Card style={{marginTop:14}}>
-          <View style={styles.rowHead}><Text style={styles.rowTitle}>{row.product==='curtains'?'Curtain Details':`Add ${def.name}`}</Text><Text style={styles.autoSave}>{draftSaved?'✓ Auto saved':'Saving…'}</Text></View>
+        return <Card style={styles.entryCard}>
+          <View style={styles.entryTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.entryEyebrow}>CURRENT ENTRY</Text>
+              <Text style={styles.rowTitle}>{row.product==='curtains'?'Curtain Details':`${def.name} Details`}</Text>
+            </View>
+            <View style={styles.savePill}><View style={styles.saveDot}/><Text style={styles.autoSave}>{draftSaved?'Saved':'Saving'}</Text></View>
+          </View>
           {row.product==='curtains' ? <>
             <View style={[styles.comboHead,{marginTop:4}]}><View><Text style={styles.comboTitle}>1. Select Curtain Type</Text><Text style={styles.comboSub}>Choose Main or add a matching Sheer layer</Text></View><Ionicons name="layers-outline" size={20} color={colors.orange}/></View>
             <ChipGroup options={['Main','Sheer']} selected={row.type==='Sheer'?'Sheer':'Main'} onSelect={v=>{if(v==='Sheer'){addCurtainLayer('Sheer');}else{updateRow(row.id,{type:'Main'});}}}/>
@@ -397,7 +414,7 @@ export default function Measurements() {
 
       {completedRows.length>0?<Card style={{marginTop:14}}><View style={styles.rowHead}><Text style={styles.rowTitle}>Added Items ({completedRows.length})</Text><Text style={styles.autoSave}>✓ Auto saved</Text></View>{completedRows.map((row,i)=>{const def=getProduct(row.product);return <TouchableOpacity key={row.id} style={styles.savedRow} onPress={()=>setActiveId(row.id)}><View style={{flex:1}}><Text style={styles.savedTitle}>{i+1}. {row.area||'Untitled'} · {def.name}</Text><Text style={styles.savedMeta}>{row.product==='headboard' ? 'Headboard' : row.type||'—'} · {quantityOf(row)} {def.qtyUnit}</Text></View><Text style={styles.savedTotal}>{formatINR(totalOf(row),false)}</Text><Ionicons name="pencil" size={18} color={colors.navy}/><TouchableOpacity onPress={()=>removeRow(row.id)}><Ionicons name="trash-outline" size={18} color={colors.danger}/></TouchableOpacity></TouchableOpacity>})}</Card>:null}
 
-      <Button title="+ Add Another Item" icon="add" variant="outline" style={{ marginTop: 14 }} onPress={() => addRow(activeRow?.product ?? selectedProducts[selectedProducts.length - 1] ?? 'curtains')} />
+      <Button title="Add another measurement" icon="add-circle-outline" variant="outline" style={styles.addAnotherButton} onPress={() => addRow(activeRow?.product ?? selectedProducts[selectedProducts.length - 1] ?? 'curtains')} />
 
       {(() => {
         const velcroRows = rows.filter(isVelcroNet);
@@ -443,11 +460,16 @@ export default function Measurements() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  title: { fontSize: 24, fontWeight: '900', color: colors.navy },
-  sub: { color: colors.textMuted, fontSize: 13.5, marginTop: 4 },
-  sectionLabel: { fontWeight: '800', color: colors.text, marginTop: 18, marginBottom: 8, fontSize: 15 },
-  catScroll: { gap: 10, paddingRight: 18 },
+  root: { flex: 1, backgroundColor: '#F4F6FA' },
+  pageHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingTop: 4 },
+  headerIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#E9EDF7', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 26, fontWeight: '900', color: colors.navy, letterSpacing: -0.5 },
+  sub: { color: colors.textMuted, fontSize: 13.5, marginTop: 5 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
+  sectionLabel: { fontWeight: '900', color: colors.navy, marginTop: 0, marginBottom: 3, fontSize: 16 },
+  sectionHint: { color: colors.textMuted, fontSize: 11.5 },
+  itemCount: { color: colors.navy, fontSize: 12, fontWeight: '800', backgroundColor: '#E9EDF7', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20 },
+  catScroll: { gap: 9, paddingRight: 18, paddingBottom: 2 },
   catCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -455,16 +477,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 126,
+    borderRadius: 15,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    minWidth: 132,
     justifyContent: 'center',
+    shadowColor: '#15234D', shadowOpacity: 0.04, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
-  catCardActive: { backgroundColor: colors.navy, borderColor: colors.navy },
+  catCardActive: { backgroundColor: colors.navy, borderColor: colors.navy, elevation: 3 },
   catName: { fontWeight: '700', color: colors.textDark, fontSize: 13.5 },
+  entryCard: { marginTop: 15, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#E8ECF3', shadowOpacity: 0.07, elevation: 3 },
+  entryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#EEF1F6' },
+  entryEyebrow: { color: colors.textMuted, fontSize: 9.5, fontWeight: '900', letterSpacing: 1.1, marginBottom: 3 },
+  savePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EAF8F0', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
+  saveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#159957' },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  rowTitle: { fontWeight: '800', color: colors.navy, fontSize: 14.5 },
+  rowTitle: { fontWeight: '900', color: colors.navy, fontSize: 16 },
   miniLabel: { fontSize: 13, fontWeight: '600', color: colors.textDark, marginBottom: 6 },
   halfRow: { flexDirection: 'row' },
   preview: { backgroundColor: '#FFF7EC', borderRadius: 12, padding: 12, marginTop: 4 },
@@ -478,12 +506,13 @@ const styles = StyleSheet.create({
   wpNote: { fontSize: 12, color: colors.textMuted, marginTop: 4, fontStyle: 'italic' },
   subtotalLabel: { fontWeight: '800', color: colors.textDark },
   subtotalValue: { fontWeight: '900', color: colors.orange, fontSize: 17 },
-  autoSave: { fontSize: 11.5, fontWeight: '800', color: '#0E9A4C' },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#EEF1F7' },
+  autoSave: { fontSize: 11, fontWeight: '800', color: '#13834A' },
+  addAnotherButton: { marginTop: 14, borderRadius: 15, borderWidth: 1.5, borderColor: '#CAD2E2', backgroundColor: '#FFFFFF' },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#EEF1F7' },
   savedTitle: { fontWeight: '800', color: colors.textDark, fontSize: 13 },
   savedMeta: { color: colors.textMuted, fontSize: 11.5, marginTop: 2 },
   savedTotal: { fontWeight: '900', color: colors.navy, fontSize: 13 },
-  comboHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',backgroundColor:'#F7F8FC',borderRadius:12,padding:10,marginBottom:8},
+  comboHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',backgroundColor:'#F5F7FB',borderRadius:12,padding:11,marginBottom:9,borderWidth:1,borderColor:'#EDF0F6'},
   comboTitle:{fontWeight:'900',color:colors.navy,fontSize:13.5},comboSub:{fontSize:11,color:colors.textMuted,marginTop:2},
   layerChip:{backgroundColor:'#FFF3E0',borderWidth:1,borderColor:colors.orange,borderRadius:999,paddingHorizontal:11,paddingVertical:8},
   layerChipText:{color:colors.navy,fontWeight:'800',fontSize:11.5},
