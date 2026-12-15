@@ -208,6 +208,20 @@ export function buildQuotationHtml(
         })
         .join('')
     : `<tr><td colspan="${cols}" class="empty">No products</td></tr>`;
+  
+  // Customer-facing product-wise price split for Curtains and Mosquito Nets.
+  // Average rate is weighted by measured quantity; totals reconcile to subtotal.
+  const productWiseSummary = documentKind === 'quotation' ? (['curtains', 'mosquito_net'] as const)
+    .map((key) => {
+      const group = items.filter((it) => it.product_type === key);
+      const quantity = round2(group.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0));
+      const total = round2(group.reduce((sum, it) => sum + (Number(it.total) || 0), 0));
+      return { label: key === 'curtains' ? 'Curtains' : 'Mosquito Net', unit: getProduct(key).qtyUnit, quantity, rate: quantity > 0 ? round2(total / quantity) : 0, total };
+    }).filter((row) => row.quantity > 0 || row.total > 0) : [];
+  const productWiseSummaryHtml = productWiseSummary.length ? `<div class="sect">PRODUCT-WISE RATE SUMMARY</div>
+    <table class="rate-summary"><tr><th style="text-align:left">Product</th><th>Quantity</th><th>Average Rate</th><th>Total Amount</th></tr>
+    ${productWiseSummary.map((row) => `<tr><td style="text-align:left;font-weight:600">${row.label}</td><td>${row.quantity} ${esc(row.unit)}</td><td>${money(row.rate)} / ${esc(row.unit)}</td><td class="rate-total">${money(row.total)}</td></tr>`).join('')}
+    </table>` : '';
 
   // Customer quotation groups track rows by track variant, instead of
   // exposing room-by-room track entries. Common Wooden Track is one combined
@@ -376,18 +390,23 @@ export function buildQuotationHtml(
   .q-num { font-size: 12px; color: ${esc(accent)}; font-weight: bold; margin-top: 3px; }
   .cust { text-align: right; font-size: 10.5px; line-height: 1.65; }
   .cust .label { color: #6B7390; }
-  .cust .name { font-weight: bold; color: #101D4A; font-size: 12px; }
-  .sect { padding: 10px 28px 2px; font-size: 12px; font-weight: bold; color: #101D4A; letter-spacing: 0.5px; }
+  .cust .name { font-weight: 600; color: #101D4A; font-size: 12px; }
+  .sect { padding: 10px 28px 2px; font-size: 12px; font-weight: 600; color: #101D4A; letter-spacing: 0.5px; }
   table { width: calc(100% - 56px); margin: 6px 28px; border-collapse: collapse; }
   th { background: #101D4A; color: #fff; padding: 7px 6px; font-size: 10px; text-align: center; }
-  td { padding: 6px; border-bottom: 1px solid #E5E8EF; text-align: center; font-size: 10.5px; }
+  td { padding: 6px; border-bottom: 1px solid #E5E8EF; text-align: center; font-size: 10.5px; font-weight: 500; }
   tr:nth-child(even) td { background: #F8F9FC; }
+  th { font-weight: 600; }
+  .rate-summary { margin-top: 4px; }
+  .rate-summary th { background: #E9EDF6; color: #101D4A; font-weight: 600; }
+  .rate-summary td { font-weight: 500; }
+  .rate-summary .rate-total { color: #101D4A; font-weight: 600; }
   .accessories-table { table-layout: fixed; }\n  .accessories-table th:nth-child(1) { width: 7%; }\n  .accessories-table th:nth-child(2) { width: 19%; }\n  .accessories-table th:nth-child(3) { width: 28%; }\n  .accessories-table td { vertical-align: middle; }\n  .empty { color: #6B7390; font-style: italic; padding: 12px; }
   .discount td { color: #1DB954; font-weight: bold; background: #F0FBF4 !important; }
   .totals { width: calc(100% - 56px); margin: 8px 28px 0; border-collapse: collapse; }
   .totals td { border: none; padding: 4px 8px; font-size: 11px; }
-  .totals .lbl { text-align: right; color: #6B7390; }
-  .totals .val { text-align: right; font-weight: bold; color: #101D4A; width: 130px; }
+  .totals .lbl { text-align: right; color: #59627A; font-weight: 500; }
+  .totals .val { text-align: right; font-weight: 600; color: #101D4A; width: 130px; }
   .grand td { border-top: 2px solid #101D4A; padding: 10px 8px; font-size: 15px; font-weight: bold; color: #ED1C24; }
   .grand .lbl { color: #101D4A; }
   .gst-box, .aside { margin: 10px 28px; padding: 10px 14px; background: #FFFBEC; border: 1px solid ${esc(
@@ -459,6 +478,7 @@ export function buildQuotationHtml(
     <tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
     ${productRows}
   </table>
+  ${productWiseSummaryHtml}
   ${
     accRows
       ? `<div class="sect">ACCESSORIES</div>
