@@ -38,6 +38,10 @@ jobs:
         run: npm install
       - name: Generate Android native project
         run: npx expo prebuild --clean --platform android --no-install
+      # AsyncStorage 1.23.1 uses SQLite on Android and defaults to a 6 MB DB cap.
+      # Raise it moderately; keep app-owned records intact (no cache/data deletion).
+      - name: Increase AsyncStorage SQLite database limit
+        run: echo "AsyncStorage_db_size_in_MB=20" >> android/gradle.properties
       - name: Make Gradle executable
         run: chmod +x android/gradlew
 
