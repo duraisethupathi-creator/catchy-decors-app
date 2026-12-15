@@ -38,6 +38,7 @@ create table if not exists public.quotations (
   items             jsonb,
   accessories       jsonb,
   charges           jsonb,
+  reference_photos  jsonb not null default '[]'::jsonb,
   created_at        timestamptz default now(),
   updated_at        timestamptz default now()
 );
