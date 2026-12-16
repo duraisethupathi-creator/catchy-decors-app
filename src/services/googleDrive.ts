@@ -165,7 +165,7 @@ export async function downloadReferencePhoto(
   fileId: string,
   mimeType = 'image/jpeg'
 ): Promise<string> {
-  const FileSystem = await import('expo-file-system/legacy');
+  // Use the Expo SDK 52-compatible package entry already imported above.
   const token = await requireAccessToken();
   const safeId = fileId.replace(/[^a-zA-Z0-9_-]/g, '_');
   const localUri = `${FileSystem.cacheDirectory}cd_drive_ref_${safeId}`;
