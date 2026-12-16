@@ -418,9 +418,26 @@ export async function autoSyncTwoDevices(): Promise<boolean> {
   try {
     await hydrateSupabaseConfig();
     if (!isSupabaseConfigured()) return false;
-    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
+    // Gradually migrate legacy quotation photos: only records with a local photo
+    // but no Drive ID are queued. Their Base64 stays local until Drive confirms upload.
+    const localQuotations = await readStore('cd_quotations');
     const rawQueue = await AsyncStorage.getItem('cd_sync_queue');
     const queue: string[] = rawQueue ? JSON.parse(rawQueue) : [];
+    const queued = new Set(queue);
+    for (const quotation of localQuotations) {
+      const photos = Array.isArray(quotation.reference_photos)
+        ? quotation.reference_photos as Array<Record<string, unknown>>
+        : [];
+      if (photos.some((photo) => !photo.drive_file_id && typeof photo.data_uri === 'string' && photo.data_uri.startsWith('data:'))) {
+        const entry = `quotations:${String(quotation.id ?? '')}`;
+        if (quotation.id && !queued.has(entry)) {
+          queue.push(entry);
+          queued.add(entry);
+        }
+      }
+    }
+    await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(queue));
+    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
     const keepQueue: string[] = [];
     const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
     const deletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];
