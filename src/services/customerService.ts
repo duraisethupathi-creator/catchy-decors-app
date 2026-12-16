@@ -50,6 +50,38 @@ export async function saveCustomer(input: Partial<Customer> & { name: string; ph
   await saveAll(STORE, rows);
   await AsyncStorage.setItem(`cd_customers_${saved.id}`, JSON.stringify(saved));
   await queueForSync('customers', saved.id);
+
+  // Customer name/phone are denormalized onto quotations for fast list/PDF display.
+  // Keep those snapshots in sync when the customer profile is edited.
+  const quotationStore = 'cd_quotations';
+  const quotations = await loadAll<{
+    id: string;
+    customer_id: string;
+    customer_name?: string;
+    customer_phone?: string;
+    updated_at?: string;
+    [key: string]: unknown;
+  }>(quotationStore);
+  let quotationsChanged = false;
+  for (let index = 0; index < quotations.length; index += 1) {
+    const quotation = quotations[index];
+    if (quotation.customer_id !== saved.id) continue;
+    const nextName = saved.name.trim();
+    const nextPhone = saved.phone.trim();
+    if (quotation.customer_name === nextName && quotation.customer_phone === nextPhone) continue;
+    const updatedQuotation = {
+      ...quotation,
+      customer_name: nextName,
+      customer_phone: nextPhone,
+      updated_at: now,
+    };
+    quotations[index] = updatedQuotation;
+    await AsyncStorage.setItem(`cd_quotations_${quotation.id}`, JSON.stringify(updatedQuotation));
+    await queueForSync('quotations', quotation.id);
+    quotationsChanged = true;
+  }
+  if (quotationsChanged) await saveAll(quotationStore, quotations);
+
   return saved;
 }
 
