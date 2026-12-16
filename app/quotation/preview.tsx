@@ -605,8 +605,8 @@ export default function Preview() {
           return <View key={item.id} style={{ backgroundColor: colors.chipBg, borderRadius: 10, padding: 10, marginTop: 8 }}>
             <Text style={{ color: colors.navy, fontWeight: '800', marginBottom: 6 }}>{item.lining_type} — {item.area_name || 'Curtain'}</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false}/></View>
-              <View style={{ flex: 1 }}><Field label="Rate / mtr (₹)" value={String(item.lining_price ?? '')} onChangeText={(v) => { const rateValue = toNum(numericInput(v)); setDraft(current => current ? ({ ...current, items: current.items.map(x => x.id === item.id ? { ...x, lining_price: rateValue, lining_total: calculateTotal(qty, rateValue) } : x) }) : current); setDirty(true); }} keyboardType="decimal-pad" placeholder="Enter rate"/></View>
+              <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false} onChangeText={() => {}}/></View>
+              <View style={{ flex: 1 }}><Field label="Rate / mtr (₹)" value={String(item.lining_price ?? '')} onChangeText={(v) => { const rateValue = toNum(numericInput(v)); setDraft(current => current ? ({ ...current, items: (current.items ?? []).map(x => x.id === item.id ? { ...x, lining_price: rateValue, lining_total: calculateTotal(qty, rateValue) } : x) }) : current); setDirty(true); }} keyboardType="decimal-pad" placeholder="Enter rate"/></View>
             </View>
             <Text style={styles.formulaNote}>{qty.toFixed(2)} mtr × ₹{rate.toFixed(2)} = {formatINR(calculateTotal(qty, rate))}</Text>
           </View>;
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
   statusChipText: { color: colors.navy, fontWeight: '800', fontSize: 11.5 },
   statusChipTextActive: { color: '#fff' },
   partsBox: { padding: 12, borderRadius: 10, backgroundColor: '#F4F7FB', marginBottom: 10 },
-  partsLabel: { fontSize: 12, color: colors.muted },
+  partsLabel: { fontSize: 12, color: colors.textMuted },
   partsValue: { fontSize: 22, fontWeight: '700', color: colors.navy },
   partsHint: { fontSize: 11, color: colors.muted, marginTop: 2 },
   formulaNote: { fontSize: 11.5, color: '#C77700', fontWeight: '600', lineHeight: 16, marginBottom: 6 },
