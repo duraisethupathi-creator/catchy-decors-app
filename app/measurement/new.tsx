@@ -61,7 +61,7 @@ const uid = () => Math.random().toString(36).slice(2);
 
 // These mosquito-net types are sold by measured square feet.
 const isDoorNet = (type: string) => type.trim().toUpperCase() === 'DOOR NET';
-const isVelcroNet = (row: Row) => productKey === 'mosquito_net' && row.type.trim().toLowerCase() === 'velcro net';
+const isVelcroNet = (row: Row) => row.product === 'mosquito_net' && row.type.trim().toLowerCase() === 'velcro net';
 const velcroCut = (row: Row) => {
   const factor = row.measurementUnit === 'mm' ? 25.4 : 1;
   const wIn = (Number(row.width) || 0) / factor;
@@ -204,7 +204,7 @@ export default function Measurements() {
       case 'curtain':
         return calculateCurtainQty(row.part, row.height);
       case 'square_feet':
-        if (row.product === 'mosquito_net') {
+        if (productKey === 'mosquito_net') {
           const measured = isVelcroNet(row)
             ? velcroCut(row).areaSqft
             : row.measurementUnit === 'mm'
@@ -216,7 +216,7 @@ export default function Measurements() {
         if (productKey === 'blinds' && row.type.toLowerCase() === 'roman') {
           return Math.max(0, Number(row.manualFabricMtr) || 0);
         }
-        return (row.product === 'blinds' || row.product === 'mosquito_net') && row.measurementUnit === 'mm'
+        return (productKey === 'blinds' || productKey === 'mosquito_net') && row.measurementUnit === 'mm'
           ? calculateSquareFeetMm(row.width, row.height)
           : calculateSquareFeet(row.width, row.height);
       case 'accessories':
