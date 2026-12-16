@@ -373,7 +373,21 @@ export async function pullFromSupabase(): Promise<{ ok: boolean; detail: string 
       const localStamp = String(localRow?.updated_at ?? localRow?.created_at ?? localRow?.date ?? '');
       const cloudStamp = String(cloudClean.updated_at ?? cloudClean.created_at ?? cloudClean.date ?? '');
       if (!localRow || !localStamp || !cloudStamp || cloudStamp >= localStamp) {
-        byId.set(id, { ...(localRow ?? {}), ...cloudClean });
+        const mergedRow = { ...(localRow ?? {}), ...cloudClean };
+        if (table === 'quotations' && Array.isArray(cloudClean.reference_photos)) {
+          const localPhotos = Array.isArray(localRow?.reference_photos)
+            ? localRow.reference_photos as Array<Record<string, unknown>>
+            : [];
+          const cloudPhotos = cloudClean.reference_photos as Array<Record<string, unknown>>;
+          const photoById = new Map<string, Record<string, unknown>>();
+          for (const photo of localPhotos) if (photo.id) photoById.set(String(photo.id), photo);
+          for (const photo of cloudPhotos) {
+            const previous = photoById.get(String(photo.id ?? ''));
+            photoById.set(String(photo.id ?? ''), { ...(previous ?? {}), ...photo });
+          }
+          mergedRow.reference_photos = Array.from(photoById.values());
+        }
+        byId.set(id, mergedRow);
         merged += 1;
       }
     }
