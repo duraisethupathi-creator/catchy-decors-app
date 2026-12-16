@@ -47,7 +47,6 @@ function GoogleSettingsContent() {
       setEmail(session.email ?? null);
       toast(`Signed in as ${session.email ?? 'Google user'}`);
       await refresh();
-      await loadState();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Google sign-in failed');
     } finally {
