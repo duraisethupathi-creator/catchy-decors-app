@@ -352,10 +352,11 @@ export function buildQuotationHtml(
   // The caller's resolved context may contain the bundled default logo even when
   // no custom logo was selected. Use that resolved value so PDFs never silently
   // lose the Catchy Decors logo.
+  const resolvedLogoUri = resolve(ctx).logoDataUri;
   const logoBlock = !template.showLogo
     ? ''
-    : resolve(ctx).logoDataUri
-      ? `<img class="logo-img" src="${esc(resolve(ctx).logoDataUri)}" alt="Catchy Decors logo" />`
+    : resolvedLogoUri
+      ? `<img class="logo-img" src="${esc(resolvedLogoUri)}" alt="Catchy Decors logo" />`
       : '<div class="logo-fallback">CD</div>';
 
   const referencePhotos = q.reference_photos ?? [];
