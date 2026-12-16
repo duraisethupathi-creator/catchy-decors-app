@@ -19,7 +19,11 @@ export interface MaterialReferencePhoto {
   area_name: string;
   label: string;
   /** Compressed JPEG data URI so the image remains available offline and in PDF export. */
-  data_uri: string;
+  /** Local copy retained for offline viewing and PDF export. */
+  data_uri?: string;
+  /** Private Google Drive file ID shared across the three app devices. */
+  drive_file_id?: string;
+  mime_type?: string;
 }
 
 export interface Quotation {
@@ -38,6 +42,7 @@ export interface Quotation {
   /** Operational order/workflow status, independent from quotation approval status. */
   work_status?: WorkStatus;
   created_at?: string;
+  updated_at?: string;
   items?: Measurement[];
   accessories?: Accessory[];
   charges?: OtherCharge[];

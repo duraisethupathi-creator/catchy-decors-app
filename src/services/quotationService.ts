@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadAll, saveAll, queueForSync, queueDeleteForSync, uuid } from './db';
 import { appendMeasurements, appendAccessories, clearDraftMeasurements, clearDraftAccessories, clearChargesDraft } from './measurementService';
 import { getSession } from './authService';
+import { downloadReferencePhoto } from './googleDrive';
 import { calculateFitting, calculateStitching, round2 } from '../utils/calculations';
 import type { Customer } from '../types/customer';
 import type { Measurement, Accessory, OtherCharge } from '../types/measurement';
@@ -30,7 +31,29 @@ export async function getQuotations(): Promise<Quotation[]> {
 
 export async function getQuotation(id: string): Promise<Quotation | null> {
   const rows = await getQuotations();
-  return rows.find((q) => q.id === id) ?? null;
+  const quotation = rows.find((q) => q.id === id) ?? null;
+  if (!quotation?.reference_photos?.length) return quotation;
+  let changed = false;
+  const photos = await Promise.all(quotation.reference_photos.map(async (photo) => {
+    if (photo.data_uri || !photo.drive_file_id) return photo;
+    try {
+      const data_uri = await downloadReferencePhoto(photo.drive_file_id, photo.mime_type || 'image/jpeg');
+      changed = true;
+      return { ...photo, data_uri };
+    } catch {
+      // Keep the quotation available even when Drive is offline or not signed in.
+      return photo;
+    }
+  }));
+  if (changed) {
+    const hydrated = { ...quotation, reference_photos: photos };
+    const index = rows.findIndex((q) => q.id === id);
+    if (index >= 0) rows[index] = hydrated;
+    await saveAll(STORE, rows);
+    await AsyncStorage.setItem(`cd_quotations_${id}`, JSON.stringify(hydrated));
+    return hydrated;
+  }
+  return quotation;
 }
 
 export async function getQuotationsByCustomer(customerId: string): Promise<Quotation[]> {

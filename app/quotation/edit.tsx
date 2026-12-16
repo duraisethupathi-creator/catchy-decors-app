@@ -723,7 +723,7 @@ export default function EditQuotation() {
         </View>
         <View style={{ flexDirection: 'row' }}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Field label="Stitching Qty (Part)" value={String(curtainParts)} editable={false} />
+            <Field label="Stitching Qty (Part)" value={String(curtainParts)} editable={false} onChangeText={() => {}} />
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Stitching Price / Part" value={charges.stitchingPrice} onChangeText={(t) => setCharges({ ...charges, stitchingPrice: numericInput(t) })} keyboardType="numeric" />
@@ -829,7 +829,7 @@ export default function EditQuotation() {
             return <View key={item.id} style={{ backgroundColor: colors.chipBg, borderRadius: 10, padding: 10, marginTop: 8 }}>
               <Text style={{ color: colors.navy, fontWeight: '800', marginBottom: 5 }}>{item.lining_type} — {item.area_name || 'Curtain'}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false}/></View>
+                <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false} onChangeText={() => {}}/></View>
                 <View style={{ flex: 1 }}><Field label="Individual Rate Override (₹ / mtr)" value={String(item.lining_price ?? '')} onChangeText={v => updateLiningItemRate(item.id, v)} keyboardType="decimal-pad"/></View>
               </View>
               <Text style={styles.formulaNote}>{qty.toFixed(2)} mtr × ₹{rate.toFixed(2)} = {formatINR(calculateTotal(qty, rate))}</Text>
@@ -918,6 +918,9 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8, alignItems: 'center' },
   rowTitle: { fontWeight: '800', color: colors.navy },
   miniTotal: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  miniLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '800', marginBottom: 6 },
+  previewLabel: { color: '#C77700', fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  previewVal: { color: colors.navy, fontSize: 22, fontWeight: '900' },
   formulaNote: { fontSize: 11.5, color: '#C77700', marginTop: 2, marginBottom: 8, fontWeight: '600' },
   chargeTitle: { fontWeight: '800', color: colors.navy, marginTop: 10, marginBottom: 4, fontSize: 13.5 },
   partsBox: { backgroundColor: colors.chipBg, borderRadius: 12, padding: 12, marginBottom: 10 },

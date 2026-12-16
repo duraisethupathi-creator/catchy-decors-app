@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { uploadReferencePhoto } from './googleDrive';
 import {
   deleteRow,
   fetchAllRows,
@@ -134,9 +135,16 @@ export async function syncWithSupabase(): Promise<boolean> {
         if (!res.ok) remaining.push(entry);
         continue;
       }
-      const record = JSON.parse(payload);
-      const res = await upsertRow(table, record);
-      if (!res.ok) remaining.push(entry);
+      try {
+        const record = JSON.parse(payload) as Record<string, unknown>;
+        const cloudRecord = await prepareCloudRecord(table, record);
+        const res = await upsertRow(table, cloudRecord);
+        if (!res.ok) remaining.push(entry);
+      } catch {
+        // A Drive upload can be temporarily unavailable. Keep this quotation
+        // queued, but continue syncing unrelated customers and business records.
+        remaining.push(entry);
+      }
     }
     await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(remaining));
     await AsyncStorage.setItem('cd_sync_last', new Date().toISOString());
@@ -210,6 +218,38 @@ function dedupeRowsById(rows: Record<string, unknown>[]): {
   return { rows: result, removed: rows.length - result.length };
 }
 
+/** Upload quotation photos before cloud sync, retain their local Base64 copies,
+ * and send only small Drive metadata to Supabase.
+ */
+async function prepareCloudRecord(table: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (table !== 'quotations' || !Array.isArray(input.reference_photos)) return input;
+  let changed = false;
+  const photos = [];
+  for (const raw of input.reference_photos as Array<Record<string, unknown>>) {
+    const photo = { ...raw };
+    if (!photo.drive_file_id && typeof photo.data_uri === 'string' && photo.data_uri.startsWith('data:')) {
+      const uploaded = await uploadReferencePhoto(String(input.id ?? 'quotation'), String(photo.id ?? 'photo'), photo.data_uri);
+      photo.drive_file_id = uploaded.drive_file_id;
+      photo.mime_type = uploaded.mime_type;
+      changed = true;
+    }
+    photos.push(photo);
+  }
+  if (changed) {
+    const updated = { ...input, reference_photos: photos };
+    const rows = await readStore('cd_quotations');
+    const index = rows.findIndex((row) => String(row.id ?? '') === String(input.id ?? ''));
+    if (index >= 0) {
+      rows[index] = updated;
+      await AsyncStorage.setItem('cd_quotations', JSON.stringify(rows));
+    }
+    if (input.id) await AsyncStorage.setItem(`cd_quotations_${String(input.id)}`, JSON.stringify(updated));
+    input = updated;
+  }
+  const cloudPhotos = photos.map(({ data_uri: _localData, ...metadata }) => metadata);
+  return { ...input, reference_photos: cloudPhotos };
+}
+
 async function readStore(store: string): Promise<Record<string, unknown>[]> {
   try {
     const raw = await AsyncStorage.getItem(store);
@@ -231,7 +271,16 @@ export async function pushToSupabase(): Promise<{ ok: boolean; detail: string }>
   let failed = 0;
 
   for (const { table, store } of SYNC_TARGETS) {
-    const storedRows = (await readStore(store)).map(cleanRow);
+    const rawRows = await readStore(store);
+    const storedRows: Record<string, unknown>[] = [];
+    for (const row of rawRows) {
+      try {
+        storedRows.push(cleanRow(await prepareCloudRecord(table, row)));
+      } catch (error) {
+        failed += 1;
+        lines.push(`${table}: photo upload pending — ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     // Measurements may have duplicate ids in older local stores. Remove only
     // duplicate copies of the same primary key; never discard distinct records.
     const deduped = table === 'measurements'
@@ -330,7 +379,21 @@ export async function pullFromSupabase(): Promise<{ ok: boolean; detail: string 
       const localStamp = String(localRow?.updated_at ?? localRow?.created_at ?? localRow?.date ?? '');
       const cloudStamp = String(cloudClean.updated_at ?? cloudClean.created_at ?? cloudClean.date ?? '');
       if (!localRow || !localStamp || !cloudStamp || cloudStamp >= localStamp) {
-        byId.set(id, { ...(localRow ?? {}), ...cloudClean });
+        const mergedRow = { ...(localRow ?? {}), ...cloudClean };
+        if (table === 'quotations' && Array.isArray(cloudClean.reference_photos)) {
+          const localPhotos = Array.isArray(localRow?.reference_photos)
+            ? localRow.reference_photos as Array<Record<string, unknown>>
+            : [];
+          const cloudPhotos = cloudClean.reference_photos as Array<Record<string, unknown>>;
+          const photoById = new Map<string, Record<string, unknown>>();
+          for (const photo of localPhotos) if (photo.id) photoById.set(String(photo.id), photo);
+          for (const photo of cloudPhotos) {
+            const previous = photoById.get(String(photo.id ?? ''));
+            photoById.set(String(photo.id ?? ''), { ...(previous ?? {}), ...photo });
+          }
+          mergedRow.reference_photos = Array.from(photoById.values());
+        }
+        byId.set(id, mergedRow);
         merged += 1;
       }
     }
@@ -361,9 +424,26 @@ export async function autoSyncTwoDevices(): Promise<boolean> {
   try {
     await hydrateSupabaseConfig();
     if (!isSupabaseConfigured()) return false;
-    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
+    // Gradually migrate legacy quotation photos: only records with a local photo
+    // but no Drive ID are queued. Their Base64 stays local until Drive confirms upload.
+    const localQuotations = await readStore('cd_quotations');
     const rawQueue = await AsyncStorage.getItem('cd_sync_queue');
     const queue: string[] = rawQueue ? JSON.parse(rawQueue) : [];
+    const queued = new Set(queue);
+    for (const quotation of localQuotations) {
+      const photos = Array.isArray(quotation.reference_photos)
+        ? quotation.reference_photos as Array<Record<string, unknown>>
+        : [];
+      if (photos.some((photo) => !photo.drive_file_id && typeof photo.data_uri === 'string' && photo.data_uri.startsWith('data:'))) {
+        const entry = `quotations:${String(quotation.id ?? '')}`;
+        if (quotation.id && !queued.has(entry)) {
+          queue.push(entry);
+          queued.add(entry);
+        }
+      }
+    }
+    await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(queue));
+    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
     const keepQueue: string[] = [];
     const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
     const deletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];

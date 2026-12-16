@@ -1,6 +1,7 @@
 import { BACKUP_FILE_NAME } from '../constants/version';
 import type { BackupPayload } from '../types/settings';
 import { requireAccessToken } from './googleAuth';
+import * as FileSystem from 'expo-file-system';
 
 /**
  * Google Drive REST v3 client for the private app-data folder (scope drive.appdata).
@@ -110,3 +111,74 @@ export async function testDriveAccess(): Promise<{ ok: boolean; message: string 
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/** Upload a quotation reference photo into the private appDataFolder.
+ * The deterministic filename makes retries update the same Drive file rather
+ * than creating a new copy. The local Base64 remains untouched for offline use.
+ */
+export async function uploadReferencePhoto(
+  quotationId: string,
+  photoId: string,
+  dataUri: string
+): Promise<{ drive_file_id: string; mime_type: string }> {
+  const match = dataUri.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) throw new Error('Reference photo is not a valid Base64 data URI');
+  const mimeType = match[1] || 'image/jpeg';
+  const base64 = match[2];
+  const token = await requireAccessToken();
+  const name = `quotation_${quotationId}_photo_${photoId}`;
+  const q = encodeURIComponent(`name = '${name}' and trashed = false`);
+  const listRes = await fetch(`${DRIVE}?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=10`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!listRes.ok) throw new Error(`Drive photo lookup failed (HTTP ${listRes.status})`);
+  const list = (await listRes.json()) as { files?: Array<{id:string}> };
+  let fileId = list.files?.[0]?.id;
+  if (!fileId) {
+    const createRes = await fetch(`${DRIVE}?fields=id,name`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, parents: ['appDataFolder'], mimeType }),
+    });
+    if (!createRes.ok) throw new Error(`Drive photo create failed (HTTP ${createRes.status})`);
+    const created = (await createRes.json()) as { id?: string };
+    if (!created.id) throw new Error('Drive did not return a photo file ID');
+    fileId = created.id;
+  }
+  const localUri = `${FileSystem.cacheDirectory}cd_ref_${photoId.replace(/[^a-zA-Z0-9_-]/g, '_')}.jpg`;
+  await FileSystem.writeAsStringAsync(localUri, base64, { encoding: FileSystem.EncodingType.Base64 });
+  const upload = await FileSystem.uploadAsync(`${UPLOAD}/${fileId}?uploadType=media`, localUri, {
+    httpMethod: 'PATCH',
+    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': mimeType },
+  });
+  if (upload.status < 200 || upload.status >= 300) {
+    throw new Error(`Drive photo upload failed (HTTP ${upload.status})`);
+  }
+  return { drive_file_id: fileId, mime_type: mimeType };
+}
+
+/** Download a private Drive photo to the device cache and return a data URI.
+ * Cached local Base64 is still retained by the quotation for offline/backup safety.
+ */
+export async function downloadReferencePhoto(
+  fileId: string,
+  mimeType = 'image/jpeg'
+): Promise<string> {
+  // Use the Expo SDK 52-compatible package entry already imported above.
+  const token = await requireAccessToken();
+  const safeId = fileId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const localUri = `${FileSystem.cacheDirectory}cd_drive_ref_${safeId}`;
+  const info = await FileSystem.getInfoAsync(localUri);
+  if (!info.exists) {
+    const result = await FileSystem.downloadAsync(`${DRIVE}/${encodeURIComponent(fileId)}?alt=media`, localUri, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (result.status < 200 || result.status >= 300) {
+      throw new Error(`Drive photo download failed (HTTP ${result.status})`);
+    }
+  }
+  const base64 = await FileSystem.readAsStringAsync(localUri, { encoding: FileSystem.EncodingType.Base64 });
+  return `data:${mimeType};base64,${base64}`;
+}
+

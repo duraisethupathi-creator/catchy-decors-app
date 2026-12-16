@@ -10,6 +10,7 @@ import { Button } from '../../src/components/common';
 import { EmptyState, toast, confirm } from '../../src/components/common/ui';
 import { StatusChip } from '../../src/components/common';
 import { colors } from '../../src/constants/colors';
+import { profileToCompany } from '../../src/constants/company';
 import { getQuotation, deleteQuotation, duplicateQuotation, updateQuotationStatus, updateWorkStatus } from '../../src/services/quotationService';
 import { buildQuotationHtml, buildNonGstBillHtml, buildGstBillHtml, quotationFileName } from '../../src/services/pdfService';
 import { useSettings } from '../../src/context/SettingsContext';
@@ -65,7 +66,14 @@ export default function QuotationDetail() {
       setBusy(true);
       const resolvedLogo = logoDataUri || await readLogoDataUri(settings.profile.logoUri);
       const ctx = { profile: settings.profile, template: settings.template, logoDataUri: resolvedLogo };
-      const gst = gstInputFromQuotation(q!);
+      const storedGst = gstInputFromQuotation(q!);
+      const gst = {
+        enabled: storedGst?.enabled ?? false,
+        percent: storedGst?.percent ?? 0,
+        invoiceNumber: storedGst?.invoiceNumber ?? '',
+        company: { ...profileToCompany(settings.profile), ...(storedGst?.company ?? {}) },
+        customer: { name: q!.customer_name ?? '', phone: q!.customer_phone ?? '', address: '', site: q!.site_location ?? '', gstin: '', ...(storedGst?.customer ?? {}) },
+      };
       const html =
         kind === 'gst'
           ? buildGstBillHtml(q!, gst, ctx)

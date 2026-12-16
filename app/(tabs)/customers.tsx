@@ -93,7 +93,7 @@ export default function Customers() {
       }
       const fabricText = mosquito ? '' : rawFabric;
       const productName = `${getProduct(m.product_type).name}${m.type ? ` — ${m.type}` : ''}`;
-      const size = [m.width, m.height].some(v => v !== undefined && v !== null && v !== '')
+      const size = [m.width, m.height].some(v => v !== undefined && v !== null)
         ? `${m.width ?? '-'} × ${m.height ?? '-'} ${m.measurement_unit || 'inch'}` : '-';
       const fabricDetails = [
         fabricText,

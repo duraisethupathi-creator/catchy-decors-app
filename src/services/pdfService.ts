@@ -352,10 +352,11 @@ export function buildQuotationHtml(
   // The caller's resolved context may contain the bundled default logo even when
   // no custom logo was selected. Use that resolved value so PDFs never silently
   // lose the Catchy Decors logo.
+  const resolvedLogoUri = resolve(ctx).logoDataUri;
   const logoBlock = !template.showLogo
     ? ''
-    : resolve(ctx).logoDataUri
-      ? `<img class="logo-img" src="${esc(resolve(ctx).logoDataUri)}" alt="Catchy Decors logo" />`
+    : resolvedLogoUri
+      ? `<img class="logo-img" src="${esc(resolvedLogoUri)}" alt="Catchy Decors logo" />`
       : '<div class="logo-fallback">CD</div>';
 
   const referencePhotos = q.reference_photos ?? [];
@@ -368,7 +369,7 @@ export function buildQuotationHtml(
         ${group.map((photo) => `<div style="border:1px solid #E1E5EC;border-radius:10px;padding:4mm;display:flex;flex-direction:column;min-height:0;overflow:hidden">
           <div style="font-size:12px;font-weight:bold;color:#101D4A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(photo.area_name || 'Area')}</div>
           <div style="font-size:9px;color:#6B7390;margin:2px 0 3mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(photo.label || 'Material / Track')}</div>
-          <img src="${esc(photo.data_uri)}" style="width:100%;height:100%;min-height:0;object-fit:contain;border-radius:7px;background:#F8F9FC"/>
+          <img src="${esc(photo.data_uri || '')}" style="width:100%;height:100%;min-height:0;object-fit:contain;border-radius:7px;background:#F8F9FC"/>
         </div>`).join('')}
       </div>
     </section>`).join('')

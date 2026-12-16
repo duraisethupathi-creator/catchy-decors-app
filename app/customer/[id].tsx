@@ -50,7 +50,7 @@ export default function CustomerDetail() {
 
   async function downloadMeasurementsPdf() {
     const [savedMeasurements, draftMeasurements, savedAccessories, draftAccessories, quotations] = await Promise.all([
-      getAllMeasurements(), loadDraftMeasurements(customer.id), getAllAccessories(), loadDraftAccessories(customer.id), getQuotationsByCustomer(customer.id),
+      getAllMeasurements(), loadDraftMeasurements(customer!.id), getAllAccessories(), loadDraftAccessories(customer!.id), getQuotationsByCustomer(customer!.id),
     ]);
     const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const detail = (value?: string) => {
@@ -78,8 +78,8 @@ export default function CustomerDetail() {
     const quoteSections = quotations.map((q) => {
       const snapshotItems = q.items ?? [];
       const snapshotAccessories = q.accessories ?? [];
-      const linkedItems = savedMeasurements.filter((row) => row.customer_id === customer.id && row.quotation_id === q.id);
-      const linkedAccessories = savedAccessories.filter((row) => row.customer_id === customer.id && row.quotation_id === q.id);
+      const linkedItems = savedMeasurements.filter((row) => row.customer_id === customer!.id && row.quotation_id === q.id);
+      const linkedAccessories = savedAccessories.filter((row) => row.customer_id === customer!.id && row.quotation_id === q.id);
       const items = mergeById(snapshotItems, linkedItems);
       const accessories = mergeById(snapshotAccessories, linkedAccessories);
       items.forEach((row) => usedMeasurementIds.add(row.id));
@@ -89,11 +89,11 @@ export default function CustomerDetail() {
       const missingHistoricLink = snapshotItems.length === 0 && linkedItems.length === 0 && snapshotAccessories.length === 0 && linkedAccessories.length === 0;
       return `<section class="quote"><h2>Quotation: ${esc(q.quotation_number || '')}</h2><p class="sub">${esc(new Date(q.quotation_date).toLocaleDateString('en-IN'))} · ${esc((q.work_status ?? q.status ?? '').toString().replace(/_/g, ' ').toUpperCase())}</p>${missingHistoricLink ? '<p class="notice">Some older work details may not be linked to this quotation. Unassigned records are listed separately to avoid showing them under the wrong quotation.</p>' : ''}<h3>Measurements & Fabric Details</h3>${measurementTable(items)}<h3>Accessories Details</h3>${accessoryTable(accessories)}<h3>Reference Photos</h3>${photoHtml}</section>`;
     }).join('');
-    const legacyMeasurements = mergeById(savedMeasurements.filter(row => row.customer_id === customer.id && !usedMeasurementIds.has(row.id)), draftMeasurements.filter(row => !usedMeasurementIds.has(row.id)));
-    const legacyAccessories = mergeById(savedAccessories.filter(row => row.customer_id === customer.id && !usedAccessoryIds.has(row.id)), draftAccessories.filter(row => !usedAccessoryIds.has(row.id)));
+    const legacyMeasurements = mergeById(savedMeasurements.filter(row => row.customer_id === customer!.id && !usedMeasurementIds.has(row.id)), draftMeasurements.filter(row => !usedMeasurementIds.has(row.id)));
+    const legacyAccessories = mergeById(savedAccessories.filter(row => row.customer_id === customer!.id && !usedAccessoryIds.has(row.id)), draftAccessories.filter(row => !usedAccessoryIds.has(row.id)));
     const legacySection = legacyMeasurements.length || legacyAccessories.length ? `<section class="quote"><h2>Unassigned Customer Records</h2><p class="notice">These older records do not contain a quotation link. They are shown separately so they are not mixed with the wrong quotation.</p><h3>Measurements & Fabric Details</h3>${measurementTable(legacyMeasurements)}<h3>Accessories Details</h3>${accessoryTable(legacyAccessories)}</section>` : '';
     if (!quotations.length && !legacyMeasurements.length && !legacyAccessories.length) return;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#17213d;font-size:11px}h1{color:#101D4A;margin-bottom:4px}h2{font-size:16px;color:#101D4A;margin:22px 0 8px}h3{font-size:12px;color:#26365f;margin:16px 0 7px}.sub{color:#667085;font-size:9px}.notice{background:#fff7e8;border:1px solid #f2d49a;padding:7px;color:#76520b;font-size:9px}table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:9px;table-layout:auto}th{background:#101D4A;color:#fff;padding:6px;text-align:left}td{padding:6px;border:1px solid #e3e6ed;vertical-align:top}tr{page-break-inside:avoid}.quote{page-break-before:always}.photo{page-break-inside:avoid;margin:12px 0 18px}.photo img{display:block;max-width:100%;max-height:230px;object-fit:contain;margin-top:8px;border:1px solid #e3e6ed;padding:4px}</style></head><body><h1>CATCHY DECORS</h1><h2>Customer Work Details</h2><b>${esc(customer.name)}</b><br>${esc(customer.phone)}<br>${esc(customer.address || '')}<br><span class="sub">Generated: ${new Date().toLocaleDateString('en-IN')}</span>${quoteSections}${legacySection}</body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;color:#17213d;font-size:11px}h1{color:#101D4A;margin-bottom:4px}h2{font-size:16px;color:#101D4A;margin:22px 0 8px}h3{font-size:12px;color:#26365f;margin:16px 0 7px}.sub{color:#667085;font-size:9px}.notice{background:#fff7e8;border:1px solid #f2d49a;padding:7px;color:#76520b;font-size:9px}table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:9px;table-layout:auto}th{background:#101D4A;color:#fff;padding:6px;text-align:left}td{padding:6px;border:1px solid #e3e6ed;vertical-align:top}tr{page-break-inside:avoid}.quote{page-break-before:always}.photo{page-break-inside:avoid;margin:12px 0 18px}.photo img{display:block;max-width:100%;max-height:230px;object-fit:contain;margin-top:8px;border:1px solid #e3e6ed;padding:4px}</style></head><body><h1>CATCHY DECORS</h1><h2>Customer Work Details</h2><b>${esc(customer!.name)}</b><br>${esc(customer!.phone)}<br>${esc(customer!.address || '')}<br><span class="sub">Generated: ${new Date().toLocaleDateString('en-IN')}</span>${quoteSections}${legacySection}</body></html>`;
     const file = await Print.printToFileAsync({ html });
     try {
       const contentUri = await (await import('expo-file-system')).getContentUriAsync(file.uri);
@@ -107,23 +107,23 @@ export default function CustomerDetail() {
       <View style={styles.header}>
         <Ionicons name="person-circle" size={52} color={colors.navy} />
         <View style={{ marginLeft: 12, flex: 1 }}>
-          <Text style={styles.name}>{customer.name}</Text>
-          <Text style={styles.phone}>{customer.phone}</Text>
+          <Text style={styles.name}>{customer!.name}</Text>
+          <Text style={styles.phone}>{customer!.phone}</Text>
         </View>
       </View>
 
       <Card>
-        <Field label="Name" value={customer.name} onChangeText={(t) => setCustomer({ ...customer, name: t })} />
-        <Field label="Phone" value={customer.phone} onChangeText={(t) => setCustomer({ ...customer, phone: t })} keyboardType="phone-pad" />
-        <Field label="Address" value={customer.address ?? ''} onChangeText={(t) => setCustomer({ ...customer, address: t })} multiline />
-        <Field label="Site Location" value={customer.site_location ?? ''} onChangeText={(t) => setCustomer({ ...customer, site_location: t })} />
-        <Field label="Notes" value={customer.notes ?? ''} onChangeText={(t) => setCustomer({ ...customer, notes: t })} multiline />
+        <Field label="Name" value={customer!.name} onChangeText={(t) => setCustomer({ ...customer, name: t })} />
+        <Field label="Phone" value={customer!.phone} onChangeText={(t) => setCustomer({ ...customer, phone: t })} keyboardType="phone-pad" />
+        <Field label="Address" value={customer!.address ?? ''} onChangeText={(t) => setCustomer({ ...customer, address: t })} multiline />
+        <Field label="Site Location" value={customer!.site_location ?? ''} onChangeText={(t) => setCustomer({ ...customer, site_location: t })} />
+        <Field label="Notes" value={customer!.notes ?? ''} onChangeText={(t) => setCustomer({ ...customer, notes: t })} multiline />
         <Button title="Save Changes" icon="save-outline" onPress={() => update({})} />
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-        <Button title="Measurements" icon="resize" variant="accent" style={{ flex: 1 }} onPress={() => router.push(`/measurement/new?customerId=${customer.id}&fresh=1&freshToken=${Date.now()}` as never)} />
-        <Button title="Quotation" icon="document" style={{ flex: 1 }} onPress={() => router.push(`/quotation/new?customerId=${customer.id}` as never)} />
+        <Button title="Measurements" icon="resize" variant="accent" style={{ flex: 1 }} onPress={() => router.push(`/measurement/new?customerId=${customer!.id}&fresh=1&freshToken=${Date.now()}` as never)} />
+        <Button title="Quotation" icon="document" style={{ flex: 1 }} onPress={() => router.push(`/quotation/new?customerId=${customer!.id}` as never)} />
       </View>
       <Button title="Download Measurements & Fabric PDF" icon="download-outline" variant="outline" style={{ marginTop: 10 }} onPress={downloadMeasurementsPdf} />
 

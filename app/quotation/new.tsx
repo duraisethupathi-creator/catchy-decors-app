@@ -12,6 +12,7 @@ import { getCustomer } from '../../src/services/customerService';
 import {
   loadDraftMeasurements,
   loadDraftAccessories,
+  saveAccessories,
   saveChargesDraft,
   loadChargesDraft,
   type MeasurementInput,
@@ -104,6 +105,8 @@ export default function NewQuotation() {
     }, [params.customerId])
   );
 
+  const curtainParts = useMemo(() => round2(items.filter((i) => i.product_type === 'curtains').reduce((s, i) => s + (i.part || 0), 0)), [items]);
+
   // Keep Accessories + Other Charges safe even when the user presses Android Back
   // or navigates to another screen without tapping Save Draft.
   useEffect(() => {
@@ -132,7 +135,6 @@ export default function NewQuotation() {
 
   const subtotal = useMemo(() => items.reduce((s, i) => s + i.total, 0), [items]);
   const accessoriesTotal = useMemo(() => accRows.reduce((s, r) => s + accTotal(r), 0), [accRows]);
-  const curtainParts = useMemo(() => round2(items.filter((i) => i.product_type === 'curtains').reduce((s, i) => s + (i.part || 0), 0)), [items]);
   const liningItems = useMemo(() => items.filter(i => i.product_type === 'curtains' && i.type !== 'Sheer' && !!i.lining_type), [items]);
   const effectiveCharges = useMemo(() => ({ ...charges, stitchingQty: String(curtainParts || ''), extras: [
     ...liningItems.filter(i => Number(i.lining_price) > 0 && Number(i.lining_quantity ?? i.quantity) > 0).map(i => ({ id: `lining-${i.id}`, description: `${i.lining_type} - ${i.area_name}`, quantity: String(i.lining_quantity ?? i.quantity), amount: String(i.lining_price) })),
@@ -504,7 +506,7 @@ export default function NewQuotation() {
         </View>
         <View style={{ flexDirection: 'row' }}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Field label="Stitching Qty (Part)" value={String(curtainParts)} editable={false} />
+            <Field label="Stitching Qty (Part)" value={String(curtainParts)} editable={false} onChangeText={() => {}} />
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Stitching Price / Part" value={charges.stitchingPrice} onChangeText={(t) => setCharges({ ...charges, stitchingPrice: numericInput(t) })} keyboardType="numeric" />
@@ -626,7 +628,7 @@ export default function NewQuotation() {
             return <View key={item.id} style={{ backgroundColor: colors.chipBg, borderRadius: 10, padding: 10, marginTop: 8 }}>
               <Text style={{ color: colors.navy, fontWeight: '800', marginBottom: 5 }}>{item.lining_type} — {item.area_name || 'Curtain'}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false}/></View>
+                <View style={{ flex: 1 }}><Field label="Required (mtr)" value={qty.toFixed(2)} editable={false} onChangeText={() => {}}/></View>
                 <View style={{ flex: 1 }}><Field label="Individual Rate Override (₹ / mtr)" value={String(item.lining_price ?? '')} onChangeText={v => updateLiningItemRate(item.id, v)} keyboardType="decimal-pad"/></View>
               </View>
               <Text style={styles.formulaNote}>{qty.toFixed(2)} mtr × ₹{rate.toFixed(2)} = {formatINR(calculateTotal(qty, rate))}</Text>
