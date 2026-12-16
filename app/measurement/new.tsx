@@ -216,7 +216,7 @@ export default function Measurements() {
         if (productKey === 'blinds' && row.type.toLowerCase() === 'roman') {
           return Math.max(0, Number(row.manualFabricMtr) || 0);
         }
-        return (productKey === 'blinds' || productKey === 'mosquito_net') && row.measurementUnit === 'mm'
+        return productKey === 'blinds' && row.measurementUnit === 'mm'
           ? calculateSquareFeetMm(row.width, row.height)
           : calculateSquareFeet(row.width, row.height);
       case 'accessories':
