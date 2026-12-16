@@ -4,6 +4,8 @@ import { requireAccessToken } from './googleAuth';
 import * as FileSystem from 'expo-file-system';
 
 /**
+ * Storage note: quotation reference photos use the private appDataFolder so
+ * Supabase row/storage quotas are not consumed by image binaries.
  * Google Drive REST v3 client for the private app-data folder (scope drive.appdata).
  * Files here are invisible in the user's Drive UI and can only be touched by this app.
  */
