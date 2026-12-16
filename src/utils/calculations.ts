@@ -62,6 +62,10 @@ export function calculateWallpaperQty(
   return { base: area, qty, bonusApplied: false, eligible: false };
 }
 
+export function calculateWallpaperBase(width: unknown, height: unknown): number {
+  return calculateSquareFeet(width, height);
+}
+
 export const WALLPAPER_BONUS_THRESHOLD_ROLLS = Number.POSITIVE_INFINITY;
 
 /** Curtain track: W/12 with Catchy Decors business rounding.
