@@ -42,6 +42,7 @@ export interface Quotation {
   /** Operational order/workflow status, independent from quotation approval status. */
   work_status?: WorkStatus;
   created_at?: string;
+  updated_at?: string;
   items?: Measurement[];
   accessories?: Accessory[];
   charges?: OtherCharge[];
