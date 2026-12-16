@@ -49,8 +49,7 @@ jobs:
           cache: gradle
       - name: Install JavaScript dependencies
         run: npm install
-      - name: TypeScript validation (report existing project errors without blocking APK build)
-        continue-on-error: true
+      - name: TypeScript validation
         run: npm run typecheck
       - name: Generate Android native project
         run: npx expo prebuild --clean --platform android --no-install
@@ -81,7 +80,7 @@ jobs:
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk Catchy-Decors.apk
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: Catchy-Decors-APK
           path: Catchy-Decors.apk
