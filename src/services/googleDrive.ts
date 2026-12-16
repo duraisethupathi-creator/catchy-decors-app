@@ -1,6 +1,7 @@
 import { BACKUP_FILE_NAME } from '../constants/version';
 import type { BackupPayload } from '../types/settings';
 import { requireAccessToken } from './googleAuth';
+import * as FileSystem from 'expo-file-system';
 
 /**
  * Google Drive REST v3 client for the private app-data folder (scope drive.appdata).
@@ -120,7 +121,6 @@ export async function uploadReferencePhoto(
   photoId: string,
   dataUri: string
 ): Promise<{ drive_file_id: string; mime_type: string }> {
-  const FileSystem = await import('expo-file-system/legacy');
   const match = dataUri.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) throw new Error('Reference photo is not a valid Base64 data URI');
   const mimeType = match[1] || 'image/jpeg';
