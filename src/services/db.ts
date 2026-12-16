@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { uploadReferencePhoto } from './googleDrive';
 import {
   deleteRow,
   fetchAllRows,
@@ -134,8 +135,9 @@ export async function syncWithSupabase(): Promise<boolean> {
         if (!res.ok) remaining.push(entry);
         continue;
       }
-      const record = JSON.parse(payload);
-      const res = await upsertRow(table, record);
+      const record = JSON.parse(payload) as Record<string, unknown>;
+      const cloudRecord = await prepareCloudRecord(table, record);
+      const res = await upsertRow(table, cloudRecord);
       if (!res.ok) remaining.push(entry);
     }
     await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(remaining));
@@ -210,6 +212,38 @@ function dedupeRowsById(rows: Record<string, unknown>[]): {
   return { rows: result, removed: rows.length - result.length };
 }
 
+/** Upload quotation photos before cloud sync, retain their local Base64 copies,
+ * and send only small Drive metadata to Supabase.
+ */
+async function prepareCloudRecord(table: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (table !== 'quotations' || !Array.isArray(input.reference_photos)) return input;
+  let changed = false;
+  const photos = [];
+  for (const raw of input.reference_photos as Array<Record<string, unknown>>) {
+    const photo = { ...raw };
+    if (!photo.drive_file_id && typeof photo.data_uri === 'string' && photo.data_uri.startsWith('data:')) {
+      const uploaded = await uploadReferencePhoto(String(input.id ?? 'quotation'), String(photo.id ?? 'photo'), photo.data_uri);
+      photo.drive_file_id = uploaded.drive_file_id;
+      photo.mime_type = uploaded.mime_type;
+      changed = true;
+    }
+    photos.push(photo);
+  }
+  if (changed) {
+    const updated = { ...input, reference_photos: photos };
+    const rows = await readStore('cd_quotations');
+    const index = rows.findIndex((row) => String(row.id ?? '') === String(input.id ?? ''));
+    if (index >= 0) {
+      rows[index] = updated;
+      await AsyncStorage.setItem('cd_quotations', JSON.stringify(rows));
+    }
+    if (input.id) await AsyncStorage.setItem(`cd_quotations_${String(input.id)}`, JSON.stringify(updated));
+    input = updated;
+  }
+  const cloudPhotos = photos.map(({ data_uri: _localData, ...metadata }) => metadata);
+  return { ...input, reference_photos: cloudPhotos };
+}
+
 async function readStore(store: string): Promise<Record<string, unknown>[]> {
   try {
     const raw = await AsyncStorage.getItem(store);
@@ -231,7 +265,16 @@ export async function pushToSupabase(): Promise<{ ok: boolean; detail: string }>
   let failed = 0;
 
   for (const { table, store } of SYNC_TARGETS) {
-    const storedRows = (await readStore(store)).map(cleanRow);
+    const rawRows = await readStore(store);
+    const storedRows: Record<string, unknown>[] = [];
+    for (const row of rawRows) {
+      try {
+        storedRows.push(cleanRow(await prepareCloudRecord(table, row)));
+      } catch (error) {
+        failed += 1;
+        lines.push(`${table}: photo upload pending — ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     // Measurements may have duplicate ids in older local stores. Remove only
     // duplicate copies of the same primary key; never discard distinct records.
     const deduped = table === 'measurements'
