@@ -61,7 +61,7 @@ const uid = () => Math.random().toString(36).slice(2);
 
 // These mosquito-net types are sold by measured square feet.
 const isDoorNet = (type: string) => type.trim().toUpperCase() === 'DOOR NET';
-const isVelcroNet = (row: Row) => row.product === 'mosquito_net' && row.type.trim().toLowerCase() === 'velcro net';
+const isVelcroNet = (row: Row) => productKey === 'mosquito_net' && row.type.trim().toLowerCase() === 'velcro net';
 const velcroCut = (row: Row) => {
   const factor = row.measurementUnit === 'mm' ? 25.4 : 1;
   const wIn = (Number(row.width) || 0) / factor;
@@ -199,6 +199,7 @@ export default function Measurements() {
    */
   function quantityInfo(row: Row): number {
     const def = getProduct(row.product);
+    const productKey = row.product as ProductKey;
     switch (def.formula) {
       case 'curtain':
         return calculateCurtainQty(row.part, row.height);
@@ -212,7 +213,7 @@ export default function Measurements() {
           const additional = Math.max(0, Number(row.additionalSqft) || 0);
           return Math.round((measured + additional) * 100) / 100;
         }
-        if (row.product === 'blinds' && row.type.toLowerCase() === 'roman') {
+        if (productKey === 'blinds' && row.type.toLowerCase() === 'roman') {
           return Math.max(0, Number(row.manualFabricMtr) || 0);
         }
         return (row.product === 'blinds' || row.product === 'mosquito_net') && row.measurementUnit === 'mm'
@@ -378,7 +379,7 @@ export default function Measurements() {
             </> : null}
             <View style={styles.comboHead}><View><Text style={styles.comboTitle}>{row.type==='Sheer'?'Sheer':'Main'} Curtain Price</Text><Text style={styles.comboSub}>Enter the selling rate for this curtain</Text></View></View>
           </> : row.product==='blinds' ? <>
-            <View style={[styles.comboHead,{marginTop:4}]}><View><Text style={styles.comboTitle}>1. Select Blind Type</Text><Text style={styles.comboSub}>Choose the product you are measuring</Text></View><Ionicons name="blinds" size={20} color={colors.orange}/></View>
+            <View style={[styles.comboHead,{marginTop:4}]}><View><Text style={styles.comboTitle}>1. Select Blind Type</Text><Text style={styles.comboSub}>Choose the product you are measuring</Text></View><Ionicons name="albums-outline" size={20} color={colors.orange}/></View>
             <ChipGroup options={def.typeOptions} selected={row.type} onSelect={v=>updateRow(row.id,{type:v})}/>
             <View style={styles.comboHead}><View><Text style={styles.comboTitle}>2. Area & Measurements</Text><Text style={styles.comboSub}>Choose inch or mm, then enter window size</Text></View><Ionicons name="resize-outline" size={20} color={colors.orange}/></View>
             <Field label="Area Name" value={row.area} onChangeText={t=>updateRow(row.id,{area:t})} placeholder="e.g. Hall Window 1"/>
@@ -399,7 +400,7 @@ export default function Measurements() {
             <Field label="Area / Location Name" value={row.area} onChangeText={t=>updateRow(row.id,{area:t})} placeholder="e.g. Living Room / Hall Window 1"/>
             <Text style={styles.miniLabel}>{def.typeLabel}</Text><ChipGroup options={def.typeOptions} selected={row.type} onSelect={v=>updateRow(row.id,{type:v})}/>
             <View style={styles.comboHead}><View><Text style={styles.comboTitle}>2. Measurements</Text><Text style={styles.comboSub}>{def.usesHeight?'Enter width and height to calculate quantity':'Enter the required material length'}</Text></View><Ionicons name="resize-outline" size={20} color={colors.orange}/></View>
-            {(row.product==='blinds' || row.product==='mosquito_net')?<><Text style={styles.miniLabel}>Measurement Unit</Text><ChipGroup options={['inch','mm']} selected={row.measurementUnit} onSelect={v=>updateRow(row.id,{measurementUnit:v as 'inch'|'mm'})}/></>:null}
+            {(row.product==='mosquito_net')?<><Text style={styles.miniLabel}>Measurement Unit</Text><ChipGroup options={['inch','mm']} selected={row.measurementUnit} onSelect={v=>updateRow(row.id,{measurementUnit:v as 'inch'|'mm'})}/></>:null}
             <View style={styles.halfRow}><View style={{flex:1,marginRight:8}}><Field label={row.product==='mosquito_net' ? `Width (${row.measurementUnit})` : def.formula==='accessories'?'Track / Rod Length (inch)':def.formula==='linear_meter'?'Material Required (mtr)':'Width (inch)'} value={row.width} onChangeText={t=>updateRow(row.id,{width:numericInput(t)})} keyboardType="decimal-pad" placeholder="Enter width / length"/></View>{def.usesHeight?<View style={{flex:1}}><Field label={`Height${row.product==='mosquito_net' ? ` (${row.measurementUnit})` : ' (inch)'}`} value={row.height} onChangeText={t=>updateRow(row.id,{height:numericInput(t)})} keyboardType="decimal-pad" placeholder="Enter height"/></View>:<View style={{flex:1}}/>}</View>
           </>}
           {isVelcroNet(row) ? (() => { const cut = velcroCut(row); return <View style={styles.wpBox}><Text style={styles.wpFormula}>VELCRO NET CUTTING SIZE (+2 inch allowance)</Text><Text style={styles.wpBonusText}>Original: {row.width} × {row.height} {row.measurementUnit}</Text><Text style={styles.wpBonusText}>Cutting: {cut.width.toFixed(1)} × {cut.height.toFixed(1)} {row.measurementUnit}</Text><Text style={styles.wpBonusText}>Material required: {cut.areaSqft.toFixed(2)} sq.ft</Text><Text style={styles.wpNote}>Rotation and panel splitting are allowed for both stock widths</Text></View>; })() : null}
