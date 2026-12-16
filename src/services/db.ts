@@ -135,10 +135,16 @@ export async function syncWithSupabase(): Promise<boolean> {
         if (!res.ok) remaining.push(entry);
         continue;
       }
-      const record = JSON.parse(payload) as Record<string, unknown>;
-      const cloudRecord = await prepareCloudRecord(table, record);
-      const res = await upsertRow(table, cloudRecord);
-      if (!res.ok) remaining.push(entry);
+      try {
+        const record = JSON.parse(payload) as Record<string, unknown>;
+        const cloudRecord = await prepareCloudRecord(table, record);
+        const res = await upsertRow(table, cloudRecord);
+        if (!res.ok) remaining.push(entry);
+      } catch {
+        // A Drive upload can be temporarily unavailable. Keep this quotation
+        // queued, but continue syncing unrelated customers and business records.
+        remaining.push(entry);
+      }
     }
     await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(remaining));
     await AsyncStorage.setItem('cd_sync_last', new Date().toISOString());
