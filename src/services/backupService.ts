@@ -24,7 +24,35 @@ export async function collectBackup(): Promise<BackupPayload> {
   const pairs = await AsyncStorage.multiGet(owned);
   const data: Record<string, string> = {};
   for (const [k, v] of pairs) {
-    if (v !== null) data[k] = v;
+    if (v === null) continue;
+    // Uploaded quotation photos already exist as separate Drive files. Keep only
+    // their IDs in the JSON backup to avoid storing a second Base64 copy.
+    // Photos without a confirmed Drive ID remain embedded so backup is lossless.
+    if (k === 'cd_quotations' || /^cd_quotations_.+/.test(k)) {
+      try {
+        const parsed = JSON.parse(v) as unknown;
+        const stripUploaded = (row: unknown) => {
+          if (!row || typeof row !== 'object') return row;
+          const value = row as Record<string, unknown>;
+          if (!Array.isArray(value.reference_photos)) return row;
+          return {
+            ...value,
+            reference_photos: value.reference_photos.map((photo: unknown) => {
+              if (!photo || typeof photo !== 'object') return photo;
+              const item = photo as Record<string, unknown>;
+              if (!item.drive_file_id) return item;
+              const { data_uri: _localData, ...metadata } = item;
+              return metadata;
+            }),
+          };
+        };
+        data[k] = JSON.stringify(Array.isArray(parsed) ? parsed.map(stripUploaded) : stripUploaded(parsed));
+      } catch {
+        data[k] = v;
+      }
+    } else {
+      data[k] = v;
+    }
   }
   return {
     app: 'catchy-decors',
