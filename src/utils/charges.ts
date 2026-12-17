@@ -9,7 +9,7 @@
  *   extras[]  → any number of individual description + amount rows
  *   discount  → amount (subtracted)
  */
-import { calculateFitting, calculateStitching, round2 } from './calculations';
+import { calculateFitting, round2 } from './calculations';
 import type { OtherCharge } from '../types/measurement';
 
 /** One user-added extra charge row (its own label + its own amount box). */
