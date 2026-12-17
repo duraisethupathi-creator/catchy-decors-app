@@ -28,7 +28,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 /** List our backup files inside appDataFolder (newest first). */
 export async function listBackups(): Promise<DriveFile[]> {
   const headers = await authHeaders();
-  const q = encodeURIComponent(`name = '${BACKUP_FILE_NAME}' and trashed = false`);
+  const q = encodeURIComponent(`name contains 'catchy-decors-backup' and trashed = false`);
   const url = `${DRIVE}?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)&orderBy=modifiedTime desc`;
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`Drive list failed (HTTP ${res.status})`);
@@ -37,9 +37,9 @@ export async function listBackups(): Promise<DriveFile[]> {
 }
 
 /** Create the backup file in appDataFolder. */
-async function createFile(payload: BackupPayload): Promise<DriveFile> {
+async function createFile(payload: BackupPayload, fileName: string): Promise<DriveFile> {
   const headers = await authHeaders();
-  const metadata = { name: BACKUP_FILE_NAME, parents: ['appDataFolder'] };
+  const metadata = { name: fileName, parents: ['appDataFolder'] };
   const boundary = 'catchydecors-backup-boundary';
   const body =
     `--${boundary}\r\n` +
@@ -71,14 +71,11 @@ async function updateFile(fileId: string, payload: BackupPayload): Promise<Drive
   return (await res.json()) as DriveFile;
 }
 
-/** Upload a backup, replacing the existing one when present. Returns the Drive file. */
+/** Create a new immutable backup version. Existing backups are never overwritten or deleted. */
 export async function uploadBackup(payload: BackupPayload): Promise<{ file: DriveFile; created: boolean }> {
-  const existing = await listBackups();
-  if (existing.length > 0) {
-    const file = await updateFile(existing[0].id, payload);
-    return { file, created: false };
-  }
-  const file = await createFile(payload);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const fileName = `catchy-decors-backup-${stamp}.json`;
+  const file = await createFile(payload, fileName);
   return { file, created: true };
 }
 
