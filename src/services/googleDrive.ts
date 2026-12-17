@@ -1,4 +1,3 @@
-import { BACKUP_FILE_NAME } from '../constants/version';
 import type { BackupPayload } from '../types/settings';
 import { requireAccessToken } from './googleAuth';
 import * as FileSystem from 'expo-file-system';
