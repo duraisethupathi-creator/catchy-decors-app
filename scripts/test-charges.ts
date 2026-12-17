@@ -102,7 +102,9 @@ check(
 
 /* ---------- 5. round-trip: stored rows → editable bundle → rows ---------- */
 const roundTrip = buildCharges(bundleFromChargesWithExtras(built.charges));
-check('round-trip extras total', roundTrip.totals.extras, 2000);\ncheck('round-trip additional amount', roundTrip.totals.additional, 300);\ncheck('round-trip extra descriptions', roundTrip.charges.filter((c) => ['Packing & crating', 'Rod bending'].includes(c.description)).map((c) => c.description), ['Packing & crating', 'Rod bending']);
+check('round-trip extras total', roundTrip.totals.extras, 2000);
+check('round-trip additional amount', roundTrip.totals.additional, 300);
+check('round-trip extra descriptions', roundTrip.charges.filter((c) => ['Packing & crating', 'Rod bending'].includes(c.description)).map((c) => c.description), ['Packing & crating', 'Rod bending']);
 check('round-trip stitching total', roundTrip.totals.stitching, 900);
 check('round-trip fitting total', roundTrip.totals.fitting, 1500);
 check('round-trip grand total matches', computeGrandTotal(subtotal, accessoriesTotal, roundTrip.totals), grand);
