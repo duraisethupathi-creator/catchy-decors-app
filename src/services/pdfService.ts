@@ -605,13 +605,27 @@ export function buildGstBillHtml(
     return `<tr><td>${items.length + i + 1}</td><td class="left">${esc(a.track_type || 'Accessory')}</td><td>${esc(template.hsnCode || '-')}</td><td>${a.quantity}</td><td>${money(a.price)}</td><td>${money(taxable)}</td><td>${rate}%</td><td>${money(tax)}</td><td>${money(taxable + tax)}</td></tr>`;
   }).join('');
 
+  // Show saved fitting, stitching, transport and custom charges as invoice line items.
+  // Discount remains a separate deduction in the totals section.
+  const chargeRows = (q.charges ?? [])
+    .filter((charge) => !/discount|rebate/i.test(String(charge.description || '')))
+    .map((charge, i) => {
+      const taxable = round2(Number(charge.total || 0));
+      const quantity = Number(charge.quantity || 0);
+      const rate = Number(charge.price ?? 0);
+      const tax = round2((taxable * defaultRate) / 100);
+      return `<tr><td>${items.length + accessories.length + i + 1}</td><td class="left">${esc(charge.description || 'Other Charges')}</td><td>${esc(template.hsnCode || '-')}</td><td>${quantity}</td><td>${money(rate)}</td><td>${money(taxable)}</td><td>${defaultRate}%</td><td>${money(tax)}</td><td>${money(taxable + tax)}</td></tr>`;
+    }).join('');
   const productTaxable = round2(items.reduce((s, it) => s + Number(it.total || 0), 0));
-  const productTax = round2(items.reduce((s, it) => s + Number(it.total || 0) * itemGstRate(it, defaultRate) / 100, 0));
+  const itemProductTax = round2(items.reduce((s, it) => s + Number(it.total || 0) * itemGstRate(it, defaultRate) / 100, 0));
+  // Reconcile any legacy/unitemized product subtotal while preserving item-wise GST overrides.
+  const productTax = round2(itemProductTax + (productTaxable - items.reduce((s, it) => s + Number(it.total || 0), 0)) * defaultRate / 100);
   const accessoryTaxable = round2(accessories.reduce((s, a) => s + Number(a.total || 0), 0));
   const otherTaxable = round2(Number(q.other_charges || 0));
   const discount = round2(Number(q.discount || 0));
   const taxable = round2(productTaxable + accessoryTaxable + otherTaxable - discount);
-  const accessoryTax = round2(accessories.reduce((s, a) => s + Number(a.total || 0) * Number(a.gst_percent ?? defaultRate) / 100, 0));
+  const itemAccessoryTax = round2(accessories.reduce((s, a) => s + Number(a.total || 0) * Number(a.gst_percent ?? defaultRate) / 100, 0));
+  const accessoryTax = round2(itemAccessoryTax + (accessoryTaxable - accessories.reduce((s, a) => s + Number(a.total || 0), 0)) * defaultRate / 100);
   // Transport, fitting/labour, stitching and additional charges follow the
   // mosquito-net GST treatment. If this quotation contains only Velcro Net,
   // those service charges are not taxed; every other mosquito-net type is taxed.
@@ -642,7 +656,7 @@ export function buildGstBillHtml(
   <div class="info"><div class="box"><span class="label">Invoice No:</span> <span class="strong">${esc(invoiceNo)}</span><br/><span class="label">Invoice Date:</span> ${formatDate(q.quotation_date)}<br/><span class="label">Quotation Ref:</span> ${esc(q.quotation_number)}</div>
   <div class="box"><span class="label">Bill To</span><br/><span class="strong">${esc(customer.name)}</span><br/>${esc(customer.phone)}${customer.address ? `<br/>${esc(customer.address)}` : ''}${customer.site ? `<br/>Site: ${esc(customer.site)}` : ''}${customer.gstin ? `<br/>GSTIN: ${esc(customer.gstin)}` : ''}</div></div>
   <table><tr><th>S.No</th><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Rate</th><th>Taxable</th><th>GST %</th><th>GST Amt</th><th>Total</th></tr>
-  ${productRows}${accessoryRows || ''}${!productRows && !accessoryRows ? '<tr><td colspan="9">No items</td></tr>' : ''}</table>
+  ${productRows}${accessoryRows || ''}${chargeRows || ''}${!productRows && !accessoryRows && !chargeRows ? '<tr><td colspan="9">No items</td></tr>' : ''}</table>
   <table class="totals"><tr><td>Subtotal</td><td>${money(round2(productTaxable + accessoryTaxable + otherTaxable))}</td></tr>${discount ? `<tr><td>Discount</td><td>-${money(discount)}</td></tr>` : ''}<tr><td>Taxable Amount</td><td>${money(taxable)}</td></tr>
   <tr><td>CGST</td><td>${money(cgst)}</td></tr><tr><td>SGST</td><td>${money(sgst)}</td></tr><tr><td>Total GST</td><td>${money(totalTax)}</td></tr><tr class="grand"><td>GRAND TOTAL</td><td>${money(grand)}</td></tr></table>
   <div class="words"><b>Tax Summary:</b> GST is calculated item-wise; transport and labour/additional charges are included for mosquito nets other than Velcro Net. Velcro Net service charges are excluded. Default GST rate ${defaultRate}%. CGST and SGST are shown equally for this invoice.</div>
