@@ -1,0 +1,84 @@
+name: Safe npm dependency remediation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v5
+        with:
+          ref: feature/drive-reference-photo-storage
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Apply non-breaking npm security fixes only
+        run: |
+          npm audit fix --no-fund || true
+          npm ls --depth=0
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Calculation regression tests
+        run: npm run test:calc
+      - name: Excel regression tests
+        run: npm run test:excel
+      - name: Charges regression tests
+        run: npm run test:charges
+      - name: PDF regression tests
+        run: npm run test:pdf
+      - name: Generate Android native project
+        run: npx expo prebuild --clean --platform android --no-install
+      - name: Keep AsyncStorage database capacity setting
+        run: echo "AsyncStorage_db_size_in_MB=20" >> android/gradle.properties
+      - name: Make Gradle executable
+        run: chmod +x android/gradlew
+      - name: Build Android release APK
+        working-directory: android
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle release build attempt ${attempt}/3"
+            if ./gradlew assembleRelease --no-daemon --max-workers=2; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
+          done
+          exit 1
+      - name: Generate post-remediation audit
+        if: always()
+        run: |
+          npm audit --json > npm-audit-after.json || true
+          node -e 'const a=require("./npm-audit-after.json"); console.log("POST-REMEDIATION AUDIT:", JSON.stringify(a.metadata?.vulnerabilities||{}));'
+      - name: Upload post-remediation audit
+        if: always() && hashFiles('npm-audit-after.json') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: Catchy-Decors-NPM-Audit-After
+          path: npm-audit-after.json
+          retention-days: 14
+      - name: Commit compatible lockfile security updates
+        if: success()
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "No compatible lockfile changes were produced."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "security: apply compatible npm dependency fixes"
+            git push origin HEAD:feature/drive-reference-photo-storage
+          fi
