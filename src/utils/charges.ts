@@ -122,7 +122,8 @@ export function normalizeBundle(input: Partial<ChargesBundle> | null | undefined
 export function stitchingQuantity(bundle: Partial<ChargesBundle>): number {
   const override = String(bundle.stitchingQty ?? '').trim();
   if (override !== '') return round2(Math.max(0, Number(override) || 0));
-  // The input is curtain width in inches; auto stitching quantity is width / 20.\n  return round2(Math.max(0, Number(bundle.stitchingWidth) || 0) / 20);
+  // The input is curtain width in inches; auto stitching quantity is width / 20.
+  return round2(Math.max(0, Number(bundle.stitchingWidth) || 0) / 20);
 }
 
 /** Turn the editable bundle into stored charge rows + totals. */
