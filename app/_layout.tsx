@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { autoSyncTwoDevices } from '../src/services/db';
 import { runDailyAutoBackup } from '../src/services/backupService';
+import { prepareSqliteShadowCopy } from '../src/services/sqliteMigration';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../src/context/AuthContext';
@@ -10,6 +11,8 @@ import { colors } from '../src/constants/colors';
 
 export default function RootLayout() {
   useEffect(() => {
+    // Safe shadow-copy only: AsyncStorage remains primary until repository migration is complete.
+    prepareSqliteShadowCopy().catch(() => {});
     runDailyAutoBackup().catch(() => {});
     autoSyncTwoDevices().catch(() => {});
     const timer = setInterval(() => { autoSyncTwoDevices().catch(() => {}); }, 10000);
