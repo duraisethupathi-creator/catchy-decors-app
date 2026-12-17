@@ -8,7 +8,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'src/services/sqliteMigration.ts'
-      - 'src/utils/calculations.ts'
+      - 'src/utils/calculations.ts'\n      - 'src/utils/charges.ts'\n      - 'scripts/test-charges.ts'
       - 'scripts/test-calculations.ts'
       - 'scripts/test-excel.ts'
       - 'src/services/googleDrive.ts'
