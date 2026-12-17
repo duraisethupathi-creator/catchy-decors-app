@@ -49,7 +49,8 @@
     "@react-native-google-signin/google-signin": "^16.0.0",
     "@expo/metro-runtime": "~4.0.1",
     "react-dom": "18.3.1",
-    "react-native-web": "~0.19.13"
+    "react-native-web": "~0.19.13",
+    "expo-sqlite": "~15.0.7"
   },
   "devDependencies": {
     "@types/react": "~18.3.12",
