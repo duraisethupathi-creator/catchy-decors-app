@@ -10,6 +10,7 @@ on:
       - 'src/services/sqliteMigration.ts'
       - 'src/utils/calculations.ts'
       - 'scripts/test-calculations.ts'
+      - 'scripts/test-excel.ts'
       - 'src/services/googleDrive.ts'
       - 'app/_layout.tsx'
       - '.github/workflows/sqlite-storage-check.yml'
