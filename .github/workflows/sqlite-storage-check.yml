@@ -1,0 +1,72 @@
+name: SQLite storage migration validation
+
+on:
+  push:
+    branches:
+      - feature/drive-reference-photo-storage
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/services/sqliteMigration.ts'
+      - 'src/services/googleDrive.ts'
+      - 'app/_layout.tsx'
+      - '.github/workflows/sqlite-storage-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sqlite-storage-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Regenerate lockfile for SDK 52 SQLite dependency
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Calculation tests
+        run: npm run test:calc
+      - name: Excel tests
+        run: npm run test:excel
+      - name: Charge tests
+        run: npm run test:charges
+      - name: PDF tests
+        run: npm run test:pdf
+      - name: Expo prebuild validation
+        run: npx expo prebuild --platform android --no-install
+      - name: Android release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Commit regenerated lockfile
+        if: success()
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(deps): lock SDK 52 SQLite dependency"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Catchy-Decors-SQLite-Shadow-Migration-APK
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
