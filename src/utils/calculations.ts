@@ -78,6 +78,8 @@ export function calculateAccessories(curtainWidth: unknown): number {
   const raw = w / 12;
   const whole = Math.floor(raw);
   const fraction = raw - whole;
+  // Exact whole-foot measurements must remain whole (e.g. 24 in = 2 ft).
+  if (fraction < 0.000001) return whole;
   if (fraction <= 0.1) return round2(whole + 0.3);
   if (fraction <= 0.5) return round2(whole + 0.5);
   return whole + 1;
