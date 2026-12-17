@@ -122,7 +122,7 @@ export function normalizeBundle(input: Partial<ChargesBundle> | null | undefined
 export function stitchingQuantity(bundle: Partial<ChargesBundle>): number {
   const override = String(bundle.stitchingQty ?? '').trim();
   if (override !== '') return round2(Math.max(0, Number(override) || 0));
-  return calculateStitching(bundle.stitchingWidth, 1).quantity;
+  // The input is curtain width in inches; auto stitching quantity is width / 20.\n  return round2(Math.max(0, Number(bundle.stitchingWidth) || 0) / 20);
 }
 
 /** Turn the editable bundle into stored charge rows + totals. */
@@ -176,6 +176,12 @@ export function buildCharges(bundleInput: ChargesBundle): { charges: OtherCharge
       total: transport,
     });
   }
+  // Keep the labelled Additional row before custom extra rows. The reverse
+  // mapper treats the first non-built-in row as Additional; this preserves
+  // each row's identity and amount across edit/save round-trips.
+  if (additional > 0) {
+    charges.push({ id: nextId(), description: bundle.additionalDesc || 'Additional Charges', quantity: 1, price: additional, total: additional });
+  }
   for (const row of extras) {
     if (row.total === 0) continue;
     charges.push({
@@ -185,9 +191,6 @@ export function buildCharges(bundleInput: ChargesBundle): { charges: OtherCharge
       price: row.price,
       total: row.total,
     });
-  }
-  if (additional > 0) {
-    charges.push({ id: nextId(), description: bundle.additionalDesc || 'Additional Charges', quantity: 1, price: additional, total: additional });
   }
   if (discount > 0) {
     charges.push({ id: nextId(), description: 'Discount', quantity: 1, price: -discount, total: -discount });
