@@ -1,11 +1,13 @@
 /**
  * Node-only smoke test: builds a real .xlsx from a sample quotation and writes it
- * to /home/user/.tmp-excel/ so the workbook can be inspected (e.g. with openpyxl).
+ * to an OS temporary directory so it runs on local machines and CI.
  */
 declare const require: any;
 declare const Buffer: any;
 
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 import { buildQuotationWorkbookBase64, excelFileName, gstInputFromQuotation } from '../src/services/excelService';
 import type { Quotation } from '../src/types/quotation';
@@ -121,13 +123,13 @@ const quotation: Quotation = {
 
 const gstInput = gstInputFromQuotation(quotation);
 
-const outDir = '/home/user/.tmp-excel';
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catchy-decors-excel-'));
 fs.mkdirSync(outDir, { recursive: true });
 
 const results: { kind: 'quotation' | 'gst' | 'both'; file: string; bytes: number }[] = [];
 for (const kind of ['quotation', 'gst', 'both'] as const) {
   const b64 = buildQuotationWorkbookBase64(quotation, undefined, gstInput, kind);
-  const file = `${outDir}/${excelFileName(quotation, kind)}`;
+  const file = path.join(outDir, excelFileName(quotation, kind));
   const buf = Buffer.from(b64, 'base64');
   fs.writeFileSync(file, buf);
   results.push({ kind, file, bytes: buf.length });
