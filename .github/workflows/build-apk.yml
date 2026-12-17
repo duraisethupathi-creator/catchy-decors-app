@@ -50,6 +50,19 @@ jobs:
           cache: gradle
       - name: Install JavaScript dependencies
         run: npm install
+      # Capture the exact advisory tree before changing dependency versions.
+      - name: Generate dependency security audit report
+        if: always()
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const fs=require("fs"); const a=JSON.parse(fs.readFileSync("npm-audit.json","utf8")); const v=a.metadata?.vulnerabilities||{}; console.log("NPM AUDIT SUMMARY", JSON.stringify(v)); for (const [name,item] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:item.severity,isDirect:item.isDirect,range:item.range,via:item.via?.map(x=>typeof x==="string"?x:{name:x.name,title:x.title,range:x.range,url:x.url}),effects:item.effects,fixAvailable:item.fixAvailable}));'
+      - name: Upload dependency security audit report
+        if: always() && hashFiles('npm-audit.json') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: Catchy-Decors-NPM-Audit
+          path: npm-audit.json
+          retention-days: 14
       - name: TypeScript validation
         run: npm run typecheck
       - name: Generate Android native project
