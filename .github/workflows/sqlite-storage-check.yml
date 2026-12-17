@@ -8,6 +8,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'src/services/sqliteMigration.ts'
+      - 'src/utils/calculations.ts'
+      - 'scripts/test-calculations.ts'
       - 'src/services/googleDrive.ts'
       - 'app/_layout.tsx'
       - '.github/workflows/sqlite-storage-check.yml'
