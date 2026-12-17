@@ -16,12 +16,12 @@ function eq(name: string, got: unknown, want: unknown): void {
   }
 }
 
-// ---- Curtain formula: ((w/20)*(h+10))/40 ----
-eq('curtain 60x40 = 3.75', calculateCurtainQty(60, 40), 3.75); // (3 * 50)/40
-eq('curtain 100x90 = 12.5', calculateCurtainQty(100, 90), 12.5); // (5 * 100)/40
+// ---- Curtain formula: Part × (Height + 12) / 40 ----
+eq('curtain 3 parts x (40+12) / 40 = 3.9', calculateCurtainQty(3, 40), 3.9);
+eq('curtain 5 parts x (88+12) / 40 = 12.5', calculateCurtainQty(5, 88), 12.5);
 eq('curtain 0 width = 0', calculateCurtainQty(0, 40), 0);
 eq('curtain negative clamped', calculateCurtainQty(-60, 40), 0);
-eq('curtain string input', calculateCurtainQty('60', '40'), 3.75);
+eq('curtain string input', calculateCurtainQty('3', '40'), 3.9);
 eq('curtain NaN safe', calculateCurtainQty('abc', '40'), 0);
 
 // ---- Square feet: (w*h)/144 ----
@@ -30,29 +30,28 @@ eq('sqft 144x144 = 144', calculateSquareFeet(144, 144), 144);
 eq('sqft rounding 2dp', calculateSquareFeet(100, 100), 69.44); // 10000/144 = 69.444...
 eq('sqft zero', calculateSquareFeet(0, 100), 0);
 
-// ---- Accessories: w/12 ----
-eq('accessories 24 = 2', calculateAccessories(24), 2);
-eq('accessories 30 = 2.5', calculateAccessories(30), 2.5);
+// ---- Accessories: business rounding of width/12 ----
+eq('accessories exact 24 inches = 2 feet', calculateAccessories(24), 2);
+eq('accessories 30 inches rounds to 2.5 feet', calculateAccessories(30), 2.5);
+eq('accessories 40 inches rounds to 3.5 feet', calculateAccessories(40), 3.5);
 eq('accessories 0', calculateAccessories(0), 0);
 
-// ---- Wallpaper: D = ((B × C) / 144) / 50 ----
-eq('wallpaper 96x96 base 1.28', calculateWallpaperBase(96, 96), 1.28);
-eq('wallpaper 96x96 qty ceil 2', calculateWallpaperQty(96, 96, false).qty, 2);
-eq('wallpaper 120x96 bonus not eligible', calculateWallpaperQty(120, 96, true).bonusApplied, false);
-eq('wallpaper 120x120 base exactly 2 eligible', calculateWallpaperQty(120, 120, false).eligible, true);
-eq('wallpaper 120x120 qty 2 no bonus', calculateWallpaperQty(120, 120, false).qty, 2);
-eq('wallpaper 120x120 qty 3 with bonus', calculateWallpaperQty(120, 120, true).qty, 3);
-eq('wallpaper 144x120 base 2.4', calculateWallpaperBase(144, 120), 2.4);
-eq('wallpaper 144x120 qty 3 no bonus', calculateWallpaperQty(144, 120, false).qty, 3);
-eq('wallpaper 144x120 qty 4 with bonus', calculateWallpaperQty(144, 120, true).qty, 4);
+// ---- Wallpaper: area uses (W × H) / 144 sq.ft.; normal rolls use 50 sq.ft./roll ----
+eq('wallpaper 96x96 area 64 sq.ft.', calculateWallpaperBase(96, 96), 64);
+eq('wallpaper customize quantity remains sq.ft.', calculateWallpaperQty(96, 96).qty, 64);
+eq('wallpaper normal 96x96 uses 2 rolls', calculateWallpaperQty(96, 96, false, 'Normal Wallpaper').qty, 2);
+eq('wallpaper 120x120 area 100 sq.ft.', calculateWallpaperBase(120, 120), 100);
+eq('wallpaper normal 120x120 uses 2 rolls', calculateWallpaperQty(120, 120, false, 'Normal Wallpaper').qty, 2);
+eq('wallpaper 144x120 area 120 sq.ft.', calculateWallpaperBase(144, 120), 120);
+eq('wallpaper normal 144x120 uses 3 rolls', calculateWallpaperQty(144, 120, false, 'Normal Wallpaper').qty, 3);
 eq('wallpaper zero dims', calculateWallpaperQty(0, 100, true).qty, 0);
 
 // ---- Totals ----
 eq('total 3.75 x 500', calculateTotal(3.75, 500), 1875);
 eq('total invalid', calculateTotal('x', 500), 0);
 eq('fitting 4 x 250', calculateFitting(4, 250), 1000);
-eq('stitching 10in @100 (width/20)', calculateStitching(10, 100), { quantity: 0.5, total: 50 });
-eq('stitching 100in @15', calculateStitching(100, 15), { quantity: 5, total: 75 });
+eq('stitching 10 parts @100', calculateStitching(10, 100), { quantity: 10, total: 1000 });
+eq('stitching 5 parts @15', calculateStitching(5, 15), { quantity: 5, total: 75 });
 
 // ---- Editable numbering template ----
 const tpl = { prefix: 'CD', separator: '-', includeYear: true, padding: 4 };
@@ -114,7 +113,7 @@ eq('pdf has curtain formula result', html.includes('3.75'), true);
 // editable final-quotation screen. The PDF must contain the edited qty + recomputed total.
 const editedQty = 9.99;
 const editedTotal = calculateTotal(editedQty, 500); // 4,995.00 — recompute from edited value
-const formulaQtyFor60x40 = calculateCurtainQty(60, 40); // 3.75 — the default an override replaces
+const formulaQtyFor60x40 = calculateCurtainQty(3, 40); // 3.9 — the default an override replaces
 const editedHtml = buildQuotationHtml({
   id: 'q1',
   quotation_number: 'CD-2026-0001',
@@ -135,7 +134,7 @@ const editedHtml = buildQuotationHtml({
 eq('edited qty 9.99 survives into PDF', editedHtml.includes('9.99'), true);
 eq('edited total 4,995.00 in PDF', editedHtml.includes('4,995.00'), true);
 eq('formula value not substituted back', editedHtml.includes('>3.75<'), false);
-eq('formula default still available', formulaQtyFor60x40, 3.75);
+eq('formula default still available', formulaQtyFor60x40, 3.9);
 eq('edited grand total recompute', editedTotal, 4995);
 
 console.log(`\n${pass} passed, ${fail} failed`);
