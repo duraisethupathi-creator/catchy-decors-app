@@ -78,10 +78,13 @@ export async function prepareSqliteShadowCopy(): Promise<SqliteMigrationResult> 
     }
   });
 
-  const verified = await database.getAllAsync<{ key: string; value: string }>(
-    `SELECT key, value FROM ${TABLE_NAME} WHERE key IN (${snapshot.map(() => '?').join(',')}) ORDER BY key`,
-    ...snapshot.map(([key]) => key)
+  // Read the table once and filter in JS. This avoids SQLite's bound-parameter
+  // ceiling on devices with a large number of app-owned keys.
+  const allVerified = await database.getAllAsync<{ key: string; value: string }>(
+    `SELECT key, value FROM ${TABLE_NAME} ORDER BY key`
   );
+  const expectedKeys = new Set(snapshot.map(([key]) => key));
+  const verified = allVerified.filter((row) => expectedKeys.has(row.key));
   const verifiedChecksum = await digest(verified.map(({ key, value }) => `${key.length}:${key}${value.length}:${value}`).join(''));
   if (verified.length !== snapshot.length || verifiedChecksum !== sourceChecksum) {
     throw new Error(
