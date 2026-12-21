@@ -128,11 +128,11 @@ export async function syncWithSupabase(): Promise<boolean> {
     for (const entry of queue) {
       const [table, id] = entry.split(':');
       const payload = await AsyncStorage.getItem(`cd_${table}_${id}`);
-      // A missing per-record payload is a delete tombstone. Propagate the
-      // deletion to cloud; keep it queued if the request fails/offline.
+      // A missing per-record payload is NOT proof of deletion. It may be
+      // absent after an interrupted restore or partial local migration.
+      // Preserve the queue entry; only explicit cd_sync_deletes may delete cloud rows.
       if (!payload) {
-        const res = await deleteRow(table, id);
-        if (!res.ok) remaining.push(entry);
+        remaining.push(entry);
         continue;
       }
       try {
@@ -443,21 +443,9 @@ export async function autoSyncTwoDevices(): Promise<boolean> {
       }
     }
     await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(queue));
-    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
-    const keepQueue: string[] = [];
-    const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
-    const deletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];
-    for (const entry of queue) {
-      const [table, id] = entry.split(':');
-      const payload = await AsyncStorage.getItem(`cd_${table}_${id}`);
-      if (!payload) {
-        if (!deletes.includes(entry)) deletes.push(entry);
-      } else {
-        keepQueue.push(entry);
-      }
-    }
-    await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(keepQueue));
-    await AsyncStorage.setItem('cd_sync_deletes', JSON.stringify(deletes));
+    // Missing per-record cache keys are ambiguous, not delete instructions.
+    // Keep all queued entries. The pull below hydrates cache keys from cloud;
+    // unresolved entries remain queued rather than becoming destructive tombstones.
     const pulled = await pullFromSupabase();
     if (!pulled.ok) return false;
     return await syncWithSupabase();
