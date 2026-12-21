@@ -113,16 +113,9 @@ export async function syncWithSupabase(): Promise<boolean> {
       return true;
     }
     if (!isSupabaseConfigured()) return false; // stay queued until credentials are set
-    // Process explicit delete tombstones before ordinary upserts.
-    const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
-    const deletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];
-    const remainingDeletes: string[] = [];
-    for (const entry of deletes) {
-      const [table, id] = entry.split(':');
-      const res = await deleteRow(table, id);
-      if (!res.ok) remainingDeletes.push(entry);
-    }
-    await AsyncStorage.setItem('cd_sync_deletes', JSON.stringify(remainingDeletes));
+    // Cloud deletion is deliberately disabled during safe recovery.
+    // Existing tombstones are retained for later manual reconciliation and
+    // must never delete cloud records merely because this device is stale.
 
     const remaining: string[] = [];
     for (const entry of queue) {
@@ -371,7 +364,9 @@ export async function pullFromSupabase(): Promise<{ ok: boolean; detail: string 
     let merged = 0;
     for (const cloudRow of res.rows) {
       const id = String(cloudRow.id ?? '');
-      if (!id || deletedIds.has(`${table}:${id}`)) continue;
+      // Ignore old local tombstones during recovery: cloud records must
+      // remain visible and must not be hidden/deleted by stale device state.
+      if (!id) continue;
       const localRow = byId.get(id);
       const cloudClean = cleanRow(cloudRow);
       // Conflict protection: when both devices edited the same record,
