@@ -128,11 +128,12 @@ export async function syncWithSupabase(): Promise<boolean> {
     for (const entry of queue) {
       const [table, id] = entry.split(':');
       const payload = await AsyncStorage.getItem(`cd_${table}_${id}`);
-      // A missing per-record payload is a delete tombstone. Propagate the
-      // deletion to cloud; keep it queued if the request fails/offline.
+      // A missing per-record payload is NOT proof of deletion. Older installs,
+      // interrupted migrations, or partial local restores can leave a queue entry
+      // without its cache key. Preserve it and let the pull phase hydrate the key.
+      // Only explicit entries in cd_sync_deletes may delete cloud records.
       if (!payload) {
-        const res = await deleteRow(table, id);
-        if (!res.ok) remaining.push(entry);
+        remaining.push(entry);
         continue;
       }
       try {
@@ -443,21 +444,10 @@ export async function autoSyncTwoDevices(): Promise<boolean> {
       }
     }
     await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(queue));
-    // Migrate legacy missing-payload delete entries before pull can repopulate their cache.
-    const keepQueue: string[] = [];
-    const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
-    const deletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];
-    for (const entry of queue) {
-      const [table, id] = entry.split(':');
-      const payload = await AsyncStorage.getItem(`cd_${table}_${id}`);
-      if (!payload) {
-        if (!deletes.includes(entry)) deletes.push(entry);
-      } else {
-        keepQueue.push(entry);
-      }
-    }
-    await AsyncStorage.setItem('cd_sync_queue', JSON.stringify(keepQueue));
-    await AsyncStorage.setItem('cd_sync_deletes', JSON.stringify(deletes));
+    // Missing per-record cache keys are ambiguous, not delete instructions.
+    // Keep every queued entry. pullFromSupabase() below hydrates cache keys from
+    // cloud; syncWithSupabase() will retain any entry that is still unresolved.
+    // Cloud deletion is permitted only through explicit cd_sync_deletes tombstones.
     const pulled = await pullFromSupabase();
     if (!pulled.ok) return false;
     return await syncWithSupabase();
