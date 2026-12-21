@@ -332,9 +332,7 @@ export async function pullFromSupabase(): Promise<{ ok: boolean; detail: string 
   if (!isSupabaseConfigured()) return { ok: false, detail: 'Add your Supabase URL and anon key first.' };
   const lines: string[] = [];
   let failed = 0;
-  const rawDeletes = await AsyncStorage.getItem('cd_sync_deletes');
-  const pendingDeletes: string[] = rawDeletes ? JSON.parse(rawDeletes) : [];
-  const deletedIds = new Set(pendingDeletes);
+  // Legacy tombstones are intentionally ignored while cloud recovery is active.
 
   for (const { table, store } of SYNC_TARGETS) {
     const res = await fetchAllRows<Record<string, unknown>>(table);
