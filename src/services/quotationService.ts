@@ -25,8 +25,48 @@ export {
 export type { ChargesBundle, ChargeTotals, ExtraChargeRow } from '../utils/charges';
 
 export async function getQuotations(): Promise<Quotation[]> {
-  const rows = await loadAll<Quotation>(STORE);
-  return rows.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+  // The cloud pull writes both the collection key and per-record cache keys.
+  // If an older build or interrupted write leaves the collection empty/stale,
+  // rebuild it from the per-record copies without deleting or overwriting newer rows.
+  const collectionRows = await loadAll<Quotation>(STORE);
+  const byId = new Map<string, Quotation>();
+  for (const row of collectionRows) {
+    if (row?.id) byId.set(String(row.id), row);
+  }
+
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const recordKeys = keys.filter((key) => key.startsWith(`${STORE}_`));
+    if (recordKeys.length) {
+      const records = await AsyncStorage.multiGet(recordKeys);
+      for (const [key, raw] of records) {
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw) as Quotation;
+          if (!parsed?.id) continue;
+          const id = String(parsed.id);
+          const current = byId.get(id);
+          const currentStamp = String(current?.updated_at ?? current?.created_at ?? '');
+          const recordStamp = String(parsed.updated_at ?? parsed.created_at ?? '');
+          if (!current || (recordStamp && (!currentStamp || recordStamp > currentStamp))) {
+            byId.set(id, parsed);
+          }
+        } catch {
+          // Ignore one damaged cache entry; retain all other recovered records.
+        }
+      }
+    }
+  } catch {
+    // Keep the collection records available if key enumeration is unsupported.
+  }
+
+  const rows = Array.from(byId.values()).sort((a, b) =>
+    (b.created_at ?? '').localeCompare(a.created_at ?? '')
+  );
+  if (rows.length > collectionRows.length) {
+    await saveAll(STORE, rows);
+  }
+  return rows;
 }
 
 export async function getQuotation(id: string): Promise<Quotation | null> {
