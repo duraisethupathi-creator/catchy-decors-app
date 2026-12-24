@@ -329,6 +329,14 @@ export default function Measurements() {
         <View style={styles.headerIcon}><Ionicons name="clipboard-outline" size={22} color={colors.navy} /></View>
       </View>
 
+      <Button
+        title="Quick Measurement Pad — Rough Entry"
+        icon="clipboard-outline"
+        variant="outline"
+        onPress={() => router.push(`/measurement/quick?customerId=${customerId}` as never)}
+        style={{ marginTop: -8, marginBottom: 14 }}
+      />
+
       <View style={styles.sectionHeading}>
         <View>
           <Text style={styles.sectionLabel}>Choose a product</Text>
