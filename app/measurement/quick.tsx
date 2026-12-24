@@ -218,7 +218,7 @@ export default function QuickMeasurementPad() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 42, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
   back: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#E9EDF4', alignItems: 'center', justifyContent: 'center' },
